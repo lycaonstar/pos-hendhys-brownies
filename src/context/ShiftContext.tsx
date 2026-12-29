@@ -15,6 +15,7 @@ import {
   type ShiftRecord,
 } from '../types/shift';
 
+export const MIN_OPENING_CASH = 500_000;
 const ACTIVE_SHIFT_STORAGE_KEY = 'hb_active_shift';
 const VALID_SHIFT_NAMES: ReadonlyArray<ShiftName> = [
   'Shift Pagi',
@@ -86,12 +87,17 @@ export function ShiftProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openShift = useCallback((input: OpenShiftInput): ShiftRecord => {
+    const cleanOpeningCash = Math.round(input.openingCash);
+    if (!Number.isFinite(cleanOpeningCash) || cleanOpeningCash < MIN_OPENING_CASH) {
+      throw new Error('Modal awal kas minimal Rp 500.000 untuk membuka shift.');
+    }
+
     const record: ShiftRecord = {
       id: createShiftId(),
       cashierId: input.cashierId,
       cashierName: input.cashierName,
       shiftName: input.shiftName,
-      openingCash: Math.max(0, Math.round(input.openingCash)),
+      openingCash: cleanOpeningCash,
       cashSales: 0,
       note: (input.note ?? '').trim(),
       openedAt: new Date().toISOString(),

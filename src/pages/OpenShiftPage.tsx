@@ -1,9 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Minus, Plus, RotateCcw, Store } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Minus, Plus, RotateCcw, Store } from 'lucide-react';
 import { PosBackdropSkeleton } from '../components/shift/PosBackdropSkeleton';
 import { useAuth } from '../context/AuthContext';
-import { useShift } from '../context/ShiftContext';
+import { MIN_OPENING_CASH, useShift } from '../context/ShiftContext';
 import { useToast } from '../context/ToastContext';
 import type { ShiftName } from '../types/shift';
 import {
@@ -87,9 +87,18 @@ export default function OpenShiftPage() {
     setOpeningCash(0);
   };
 
+  const isOpeningCashValid = openingCash !== null && openingCash >= MIN_OPENING_CASH;
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (openingCash === null) return;
+    if (!isOpeningCashValid || openingCash === null) {
+      showToast(
+        `Modal awal kas minimal ${formatRupiah(MIN_OPENING_CASH)} untuk membuka shift.`,
+        'error',
+        3500,
+      );
+      return;
+    }
 
     openShift({
       cashierId: user.id,
@@ -201,10 +210,29 @@ export default function OpenShiftPage() {
                 autoComplete="off"
                 value={openingCash !== null ? formatRupiahNumber(openingCash) : ''}
                 onChange={(e) => handleManualCashChange(e.target.value)}
-                placeholder="0"
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-crisp-white border border-subtle-divider text-base font-bold text-charcoal-purple tabular-nums focus:border-royal-amethyst focus:ring-2 focus:ring-royal-amethyst/15 focus:outline-none transition-colors duration-100"
+                placeholder="500.000"
+                className={`w-full pl-11 pr-4 py-2.5 rounded-xl bg-crisp-white border text-base font-bold text-charcoal-purple tabular-nums focus:ring-2 focus:outline-none transition-colors duration-100 ${
+                  isOpeningCashValid
+                    ? 'border-subtle-divider focus:border-royal-amethyst focus:ring-royal-amethyst/15'
+                    : 'border-amber-400/80 focus:border-amber-500 focus:ring-amber-500/15'
+                }`}
               />
             </div>
+
+            {isOpeningCashValid ? (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 tabular-nums">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                <span>Modal awal memenuhi batas minimal {formatRupiah(MIN_OPENING_CASH)}.</span>
+              </p>
+            ) : (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 tabular-nums">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                <span>
+                  Modal awal kas minimal {formatRupiah(MIN_OPENING_CASH)} (kurang{' '}
+                  {formatRupiah(MIN_OPENING_CASH - (openingCash ?? 0))}).
+                </span>
+              </p>
+            )}
 
             {/* Rincian Pecahan Uang Indonesia (Rp 1.000 Koin – Rp 100.000) */}
             <div className="flex flex-col gap-1.5">
@@ -301,7 +329,7 @@ export default function OpenShiftPage() {
           <div className="flex flex-col gap-2.5 pt-0.5">
             <button
               type="submit"
-              disabled={openingCash === null}
+              disabled={!isOpeningCashValid}
               className="w-full py-3 px-5 rounded-xl bg-royal-amethyst hover:bg-royal-amethyst-hover active:scale-[0.99] text-white text-[15px] font-semibold transition-all duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-amethyst focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-royal-amethyst"
             >
               Mulai Shift &amp; Buka Kasir
