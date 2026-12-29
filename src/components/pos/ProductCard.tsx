@@ -1,5 +1,8 @@
-import { CATEGORY_TAG_STYLES, type Product } from '../../types/pos';
+import { ChefHat, ScanBarcode } from 'lucide-react';
+import type { Product } from '../../types/pos';
+import { getCategoryBadgeClass } from '../../utils/categoryService';
 import { formatRupiah } from '../../utils/currencyUtils';
+import { isCafeMenuProduct } from '../../utils/stockService';
 import { ProductPlaceholder } from './ProductPlaceholder';
 import { getDaysUntilExpiry } from './StockAlertsModal';
 
@@ -11,11 +14,13 @@ interface ProductCardProps {
 
 export function ProductCard({ product, cartQty, onAdd }: ProductCardProps) {
   const isSelected = cartQty > 0;
+  const isCafe = isCafeMenuProduct(product);
   const isLowStock = product.stock <= product.minStock;
   const isOutOfStock = product.stock <= 0;
   const daysUntilExpiry = getDaysUntilExpiry(product.expiredAt);
-  const showExpiryBadge = daysUntilExpiry !== null && daysUntilExpiry <= 7;
+  const showExpiryBadge = !isCafe && daysUntilExpiry !== null && daysUntilExpiry <= 7;
   const isExpired = daysUntilExpiry !== null && daysUntilExpiry < 0;
+  const categoryBadgeClass = getCategoryBadgeClass(product.category);
 
   return (
     <button
@@ -39,11 +44,16 @@ export function ProductCard({ product, cartQty, onAdd }: ProductCardProps) {
 
       {/* Area Foto / Placeholder */}
       <div className="relative w-full aspect-[4/3] overflow-hidden shrink-0">
-        {product.isBestSeller && (
+        {isCafe ? (
+          <span className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#260D4E]/90 border border-[#D8B36A]/55 text-[#F4D996] text-[10px] font-bold leading-none shadow-sm">
+            <ChefHat className="w-3 h-3" />
+            <span>Menu Dapur</span>
+          </span>
+        ) : product.isBestSeller ? (
           <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-1 rounded-full bg-[#E5C158] text-[#2E1065] text-[10.5px] font-bold leading-none shadow-sm">
             Best Seller
           </span>
-        )}
+        ) : null}
         {showExpiryBadge && daysUntilExpiry !== null && (
           <span
             className={`absolute bottom-2 left-2.5 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold leading-tight shadow-sm tabular-nums ${
@@ -71,17 +81,21 @@ export function ProductCard({ product, cartQty, onAdd }: ProductCardProps) {
       <div className="p-3.5 flex flex-col flex-1 gap-2">
         <div className="flex items-center justify-between gap-2">
           <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold leading-tight truncate ${CATEGORY_TAG_STYLES[product.category]}`}
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold leading-tight truncate ${categoryBadgeClass}`}
           >
             {product.tagLabel}
           </span>
-          {isLowStock ? (
+          {isOutOfStock ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626] text-[10.5px] font-semibold leading-tight shrink-0 tabular-nums">
+              {isCafe ? 'Bahan Habis' : 'Habis'}
+            </span>
+          ) : isLowStock ? (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#D97706] text-[10.5px] font-semibold leading-tight shrink-0 tabular-nums">
-              Stok Tipis: {product.stock}
+              {isCafe ? `Sisa ${product.stock} porsi` : `Stok Tipis: ${product.stock}`}
             </span>
           ) : (
             <span className="text-[11px] font-medium text-[#6B6080] shrink-0 tabular-nums">
-              Stok: {product.stock}
+              {isCafe ? `${product.stock} porsi` : `Stok: ${product.stock}`}
             </span>
           )}
         </div>
@@ -90,9 +104,16 @@ export function ProductCard({ product, cartQty, onAdd }: ProductCardProps) {
           <h3 className="text-[13.5px] font-semibold text-[#1F1633] leading-snug line-clamp-2 min-h-[2.4em]">
             {product.name}
           </h3>
-          <p className="text-[11px] text-[#6B6080] font-mono tracking-tight truncate mt-0.5">
-            SKU: {product.sku?.trim() || '-'}
-          </p>
+          {isCafe ? (
+            <p className="inline-flex items-center gap-1 text-[11px] text-[#059669] font-medium truncate mt-0.5">
+              <span>Potong bahan dapur otomatis</span>
+            </p>
+          ) : (
+            <p className="inline-flex items-center gap-1 text-[11px] text-[#6B6080] font-mono tracking-tight truncate mt-0.5">
+              <ScanBarcode className="w-3 h-3 text-[#6D28D9]/75 shrink-0" />
+              <span>{product.sku?.trim() || '-'}</span>
+            </p>
+          )}
         </div>
 
         <p className="mt-auto text-[15px] font-bold text-[#2E1065] tabular-nums">

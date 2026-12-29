@@ -31,11 +31,11 @@ interface NavItem {
 const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
   { to: '/kasir', label: 'Kasir', icon: Calculator, supervisorOnly: false },
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, supervisorOnly: true },
+  { to: '/produk-kasir', label: 'Produk', icon: Package, supervisorOnly: false },
   { to: '/pesanan', label: 'Pesanan', icon: ReceiptText, supervisorOnly: false },
   { to: '/produk', label: 'Produk', icon: Package, supervisorOnly: true },
   { to: '/stok', label: 'Stok', icon: Boxes, supervisorOnly: false },
   { to: '/label', label: 'Label', icon: Tag, supervisorOnly: false },
-  { to: '/produk-kasir', label: 'Produk', icon: Package, supervisorOnly: false },
   { to: '/laporan', label: 'Laporan', icon: BarChart3, supervisorOnly: true },
 ];
 
@@ -152,9 +152,9 @@ export default function AppShell({
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={`w-16 py-2 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-100 ${
+                className={`w-16 py-2 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-150 ${
                   active
-                    ? 'bg-royal-amethyst text-white font-semibold shadow-sm'
+                    ? 'bg-royal-amethyst text-white font-semibold ring-1 ring-champagne-gold/45 shadow-[0_8px_18px_-6px_rgba(109,40,217,0.75)]'
                     : 'text-dark-muted hover:bg-white/10 hover:text-white font-medium'
                 }`}
               >

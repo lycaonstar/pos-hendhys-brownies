@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Clock, ScanBarcode, Search } from 'lucide-react';
+import {
+  Bell,
+  Clock,
+  PackagePlus,
+  ScanBarcode,
+  Search,
+  Sparkles,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { SupervisorPinModal } from '../components/auth/SupervisorPinModal';
 import { CartPanel } from '../components/pos/CartPanel';
 import { HeldOrdersModal } from '../components/pos/HeldOrdersModal';
@@ -127,6 +135,7 @@ export default function CashierPage() {
   const [ingredients, setIngredients] = useState<Ingredient[]>(() => getIngredients());
   const [categories, setCategories] = useState<CategoryItem[]>(() => getCategories());
   const [searchQuery, setSearchQuery] = useState('');
+  const [catalogMode, setCatalogMode] = useState<'all' | 'retail' | 'cafe'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orderType, setOrderType] = useState<OrderType>('Bawa Pulang');
@@ -161,10 +170,15 @@ export default function CashierPage() {
     [products],
   );
 
-  const categoryFilters = useMemo(
-    () => ['Semua', ...categories.map((cat) => cat.name)],
-    [categories],
-  );
+  const categoryFilters = useMemo(() => {
+    const scopedCategories =
+      catalogMode === 'all'
+        ? categories
+        : categories.filter((cat) =>
+            catalogMode === 'cafe' ? cat.scope === 'cafe' : cat.scope !== 'cafe',
+          );
+    return ['Semua', ...scopedCategories.map((cat) => cat.name)];
+  }, [categories, catalogMode]);
 
   const displayProducts = useMemo(
     () =>
@@ -180,11 +194,29 @@ export default function CashierPage() {
     [products, ingredients],
   );
 
+  const retailCount = useMemo(
+    () => displayProducts.filter((p) => p.isActive !== false && !isCafeMenuProduct(p)).length,
+    [displayProducts],
+  );
+
+  const cafeCount = useMemo(
+    () => displayProducts.filter((p) => p.isActive !== false && isCafeMenuProduct(p)).length,
+    [displayProducts],
+  );
+
+  const handleCatalogModeChange = (nextMode: 'all' | 'retail' | 'cafe') => {
+    setCatalogMode(nextMode);
+    setSelectedCategory('Semua');
+  };
+
   const filteredProducts = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
     const selectedCatLower = selectedCategory.trim().toLowerCase();
     return displayProducts.filter((product) => {
       if (product.isActive === false) return false;
+      const isCafe = isCafeMenuProduct(product);
+      if (catalogMode === 'retail' && isCafe) return false;
+      if (catalogMode === 'cafe' && !isCafe) return false;
       const matchesCategory =
         selectedCategory === 'Semua' ||
         product.category.trim().toLowerCase() === selectedCatLower;
@@ -196,7 +228,7 @@ export default function CashierPage() {
         product.category.toLowerCase().includes(keyword)
       );
     });
-  }, [displayProducts, searchQuery, selectedCategory]);
+  }, [displayProducts, catalogMode, searchQuery, selectedCategory]);
 
   const cartQtyMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -860,21 +892,34 @@ export default function CashierPage() {
             </div>
           </div>
 
-          {/* Search Bar, Ditahan & Bell */}
-          <div className="flex-1 flex items-center gap-2.5 min-w-0 sm:max-w-lg sm:ml-auto">
-            <div className="flex-1 flex items-center gap-2.5 h-10 px-3.5 rounded-full bg-white border border-[#E9E4F5] focus-within:border-[#6D28D9] focus-within:ring-2 focus-within:ring-[#6D28D9]/15 transition-all">
+          {/* Search Bar, Stok Masuk, Ditahan & Bell */}
+          <div className="flex-1 flex items-center gap-2 min-w-0 sm:max-w-2xl sm:ml-auto">
+            <div className="flex-1 flex items-center gap-2 h-10 px-3.5 rounded-full bg-white border border-[#E9E4F5] focus-within:border-[#6D28D9] focus-within:ring-2 focus-within:ring-[#6D28D9]/15 shadow-xs transition-all">
               <Search className="w-4 h-4 text-[#6B6080] shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder="Cari nama menu, SKU, atau scan barcode..."
+                placeholder="Scan barcode retail atau cari menu cafe..."
                 aria-label="Cari produk atau scan barcode"
                 className="flex-1 min-w-0 bg-transparent text-sm text-[#1F1633] placeholder:text-[#6B6080]/80 focus:outline-none"
               />
-              <ScanBarcode className="w-4 h-4 text-[#6D28D9] shrink-0" />
+              <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3E8FF] text-[#6D28D9] text-[10.5px] font-semibold shrink-0">
+                <ScanBarcode className="w-3 h-3" />
+                <span>Siap Scan</span>
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('/produk-kasir')}
+              title="Input barang masuk retail atau bahan dapur"
+              className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#260D4E] hover:bg-[#36156E] border border-[#D8B36A]/45 text-[#F4D996] text-xs font-semibold shadow-sm transition-colors shrink-0 whitespace-nowrap"
+            >
+              <PackagePlus className="w-3.5 h-3.5" />
+              <span>Stok Masuk</span>
+            </button>
 
             <button
               type="button"
@@ -907,6 +952,51 @@ export default function CashierPage() {
             </button>
           </div>
         </header>
+
+        {/* Switcher Jalur Penjualan (Semua / Retail Scan / Menu Cafe) */}
+        <div className="px-4 sm:px-6 pb-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="inline-flex items-center p-1 rounded-2xl bg-white border border-[#E9E4F5] shadow-xs">
+            <button
+              type="button"
+              onClick={() => handleCatalogModeChange('all')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                catalogMode === 'all'
+                  ? 'bg-[#260D4E] text-white shadow-sm'
+                  : 'text-[#6B6080] hover:text-[#1F1633]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D8B36A]" />
+              <span>Semua</span>
+              <span className="opacity-75 tabular-nums">({retailCount + cafeCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCatalogModeChange('retail')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                catalogMode === 'retail'
+                  ? 'bg-[#6D28D9] text-white shadow-sm'
+                  : 'text-[#6B6080] hover:text-[#1F1633]'
+              }`}
+            >
+              <ScanBarcode className="w-3.5 h-3.5" />
+              <span>Retail · Scan</span>
+              <span className="opacity-75 tabular-nums">({retailCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCatalogModeChange('cafe')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                catalogMode === 'cafe'
+                  ? 'bg-[#B45309] text-white shadow-sm'
+                  : 'text-[#6B6080] hover:text-[#1F1633]'
+              }`}
+            >
+              <UtensilsCrossed className="w-3.5 h-3.5" />
+              <span>Cafe · Dapur</span>
+              <span className="opacity-75 tabular-nums">({cafeCount})</span>
+            </button>
+          </div>
+        </div>
 
         {/* Filter Kategori */}
         <div className="px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
