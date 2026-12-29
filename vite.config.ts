@@ -88,7 +88,6 @@ export default defineConfig(({ command }) => {
       watch: {
         ignored: [
           '**/stitch_hendhy_s_brownies_pos_login/**',
-          '**/desktop-kiosk/**',
           '**/functions/**',
           '**/supabase/**',
           '**/electron/**',
