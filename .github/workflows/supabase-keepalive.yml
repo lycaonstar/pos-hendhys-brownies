@@ -1,0 +1,25 @@
+name: Supabase 24/7 Keep-Alive
+
+on:
+  schedule:
+    # Ping setiap 3 hari pukul 03:00 UTC agar Supabase PostgreSQL Free tidak pernah pause
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping POS Health Endpoint
+        env:
+          APP_URL: ${{ vars.APP_URL || secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "APP_URL belum diatur di GitHub Repository Variables/Secrets. Melewati ping keep-alive sampai Cloudflare Pages aktif."
+            exit 0
+          fi
+          TARGET_URL="${APP_URL%/}/api/health"
+          echo "Mengirim keep-alive ping ke $TARGET_URL ..."
+          curl -fsS -X POST "$TARGET_URL"
+          echo ""
+          echo "Keep-alive ping berhasil."

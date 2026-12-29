@@ -1,0 +1,191 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-lavender-mist text-charcoal-purple font-sans antialiased selection:bg-primary-soft selection:text-primary-soft-ink;
+  }
+}
+
+@keyframes pin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-pin-shake {
+  animation: pin-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.receipt-zig-zag::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 8px;
+  background-image:
+    linear-gradient(135deg, #ffffff 50%, transparent 50%),
+    linear-gradient(225deg, #ffffff 50%, transparent 50%);
+  background-position: 0 0;
+  background-repeat: repeat-x;
+  background-size: 12px 12px;
+  pointer-events: none;
+}
+
+@page label-a4 {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+
+  body > *:not(.print-only-receipt) {
+    display: none !important;
+  }
+
+  .print-only-receipt {
+    display: block !important;
+    width: 80mm;
+    padding: 4mm;
+    color: #000 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .print-only-receipt[data-paper-width='58'] {
+    width: 58mm;
+  }
+
+  body.printing-labels > #root,
+  body.printing-labels > .print-only-receipt,
+  body.printing-labels > *:not(.print-only-labels) {
+    display: none !important;
+  }
+
+  body.printing-labels > .print-only-labels {
+    display: block !important;
+    padding: 0;
+    margin: 0;
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.printing-labels > .print-only-labels[data-paper-size='a4'] {
+    page: label-a4;
+    width: 210mm;
+    margin: 0;
+    padding: 0;
+  }
+
+  body.printing-labels .label-a4-page {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(6, 42mm);
+    column-gap: 6mm;
+    row-gap: 5mm;
+    width: 210mm;
+    height: 297mm;
+    padding: 10mm;
+    box-sizing: border-box;
+    break-after: page;
+    page-break-after: always;
+    background: #fff;
+  }
+
+  body.printing-labels .label-a4-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  body.printing-labels .label-a4-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    height: 42mm;
+    padding: 3mm 4mm;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: center;
+    background: #fff;
+    color: #000;
+    border: 0.75pt dashed #9ca3af;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-labels .label-a4-card svg {
+    max-width: 100%;
+    height: 11mm;
+    margin: 1.5mm 0;
+  }
+
+  body.printing-labels > .print-only-labels[data-label-mode='price-tag'] .price-tag-a4-card {
+    display: flex;
+    flex-direction: column;
+    height: 42mm;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: #ffffff;
+    border: 0.5pt dashed #9ca3af;
+    border-radius: 2.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-labels > .print-only-labels[data-label-mode='price-tag'] .price-tag-a4-card * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

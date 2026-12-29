@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ssr/
+release/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
+stitch_hendhy_s_brownies_pos_login/
