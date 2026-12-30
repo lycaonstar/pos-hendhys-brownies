@@ -329,23 +329,9 @@ export default function OrdersPage() {
   }, [orders, statusTab, methodFilter, dateFilter, searchQuery, todayKey]);
 
   useEffect(() => {
-    if (filteredOrders.length === 0) {
-      setSelectedOrderKey(null);
-      setMobileDetailOpen(false);
-      return;
-    }
-
-    if (isDetailClosedRef.current) {
-      return;
-    }
-
-    const exists = selectedOrderKey
-      ? filteredOrders.some((order) => getOrderKey(order) === selectedOrderKey)
-      : false;
-
-    if (!exists && typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      setSelectedOrderKey(getOrderKey(filteredOrders[0]));
-    } else if (!exists && selectedOrderKey !== null) {
+    if (!selectedOrderKey) return;
+    const exists = filteredOrders.some((order) => getOrderKey(order) === selectedOrderKey);
+    if (!exists) {
       setSelectedOrderKey(null);
       setMobileDetailOpen(false);
     }
