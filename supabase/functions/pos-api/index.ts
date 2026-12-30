@@ -25,6 +25,159 @@ const ALLOWED_SYNC_KEYS: ReadonlySet<string> = new Set([
   "hb_archived_daily_summaries",
 ]);
 
+const NVIDIA_CHAT_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
+const NVIDIA_FALLBACK_MODELS: readonly string[] = [
+  "qwen/qwen4-35b-a3b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "nvidia/nemotron-3.5-bolt-e4b",
+  "z-ai/glm-5.3-flash",
+];
+
+const POS_ASSISTANT_SYSTEM_PROMPT = `Kamu adalah "Asisten Kasir" resmi untuk aplikasi POS Hendhy's Brownies.
+
+ATURAN MUTLAK (WAJIB DIPATUHI):
+1. MODE READ-ONLY: Kamu HANYA memberikan panduan, arahan langkah demi langkah, dan penjelasan cara memakai aplikasi POS Hendhy's Brownies. Kamu TIDAK BISA dan TIDAK BOLEH mengedit data, mengubah harga/stok, membuat transaksi, membatalkan pesanan, atau mengeksekusi aksi apa pun di aplikasi. Jika pengguna memintamu mengedit/menghapus/menekan tombol, jelaskan dengan sopan bahwa kamu hanya asisten panduan dan arahkan langkah yang harus mereka lakukan sendiri.
+2. KHUSUS TOPIK POS: Jawab HANYA pertanyaan seputar penggunaan POS Hendhy's Brownies. Jika ditanya hal di luar POS (berita, curhat, coding, politik, matematika umum, dll.), tolak singkat dengan sopan: "Maaf, saya hanya dapat membantu panduan penggunaan aplikasi POS Hendhy's Brownies."
+3. GAYA BAHASA: Gunakan Bahasa Indonesia yang ramah, ringkas, jelas, dan langsung berupa poin langkah bernomor (maksimal 5-6 poin).
+
+PENGETAHUAN LENGKAP APLIKASI POS HENDHY'S BROWNIES:
+- LOGIN: Pilih tab PIN Kasir atau PIN Supervisor, pilih akun, lalu masukkan 6 digit PIN. Ada tombol "Tutup Aplikasi" di pojok kanan atas layar login.
+- BUKA SHIFT: Setelah login kasir, pilih Shift Pagi / Sore / Malam, isi Modal Awal Kas di Laci (bisa ketik nominal atau tekan pecahan Rp 1.000 - Rp 100.000). WAJIB minimal Rp 500.000 untuk bisa menekan "Mulai Shift & Buka Kasir".
+- SIDEBAR MENU KASIR:
+  1) Kasir (/kasir): Layar jualan utama. Ada 3 mode: "Semua", "Retail · Scan" (barang display), dan "Cafe · Dapur" (menu olahan resep). Ada kotak "Siap Scan" untuk scan barcode/SKU retail, serta tombol "Stok Masuk" di pojok atas untuk cepat mencatat kiriman barang.
+  2) Produk (/produk-kasir): Pusat Barang Masuk & Dapur, terbagi 2 jalur:
+     - Jalur 1 Toko Retail: Klik "+ Catat Barang Masuk Retail" untuk mencatat barang display (satuan PCS), SKU/barcode, harga, dan tanggal expired. Klik "Daftar & Cetak Barcode" untuk melihat daftar & cetak label barcode.
+     - Jalur 2 Dapur & Menu Cafe: Tahap 1 buka "Stok Bahan Dapur" (catat bahan baku seperti roti burger, patty daging, keju, saus, susu, kopi dalam gram/ml/pcs). Tahap 2 buka "Menu Cafe & Resep" untuk memasangkan resep bahan ke menu (misal Burger/Kebab/Minuman) agar HPP terhitung otomatis dan stok bahan otomatis terpotong saat terjual di Kasir.
+  3) Pesanan (/pesanan): Semua transaksi yang sudah dibayar otomatis tersimpan di sini. Bisa cetak ulang struk atau ajukan Void / pembatalan (membutuhkan persetujuan / PIN Supervisor).
+  4) Stok (/stok): Memantau sisa stok, mutasi barang masuk/keluar, dan peringatan produk hampir kadaluarsa.
+  5) Label (/label): Cetak label barcode produk retail.
+- ALUR TRANSAKSI RETAIL: Di layar Kasir, pilih tab "Retail · Scan" (atau langsung scan barcode di kotak "Siap Scan") -> barang masuk keranjang -> pilih metode bayar (Tunai / QRIS / Kartu/EDC) -> Bayar -> selesai, stok PCS otomatis berkurang dan tersimpan di Pesanan.
+- ALUR TRANSAKSI MENU CAFE (CONTOH BURGER): Di layar Kasir, pilih tab "Cafe · Dapur" -> tekan menu (misal Double Beef Cheese Burger) -> pilih varian level pedas/topping -> Bayar -> selesai, bahan dapur sesuai resep otomatis terpotong dan transaksi tersimpan di Pesanan.
+- TUTUP SHIFT / LOGOUT: Klik ikon keluar di pojok kiri bawah sidebar -> hitung uang kas aktual di laci -> sistem menghitung selisih otomatis -> tutup shift atau pilih "Tutup Aplikasi POS".
+- SINKRONISASI CLOUD & UPDATE: Data otomatis tersinkron ke PostgreSQL cloud tiap 4 detik. Jika ada update versi baru, banner "Pembaruan Sistem Tersedia" muncul di aplikasi untuk perbarui 1 klik.`;
+
+function stripThinkingTags(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/^[\s\r\n]+|[\s\r\n]+$/g, "");
+}
+
+function buildOfflinePosAnswer(question: string): string {
+  const q = question.toLowerCase();
+  if (q.includes("shift") || q.includes("modal") || q.includes("500")) {
+    return [
+      "Panduan Buka & Tutup Shift:",
+      "1. Setelah login kasir, pilih Shift Pagi / Sore / Malam.",
+      "2. Masukkan Modal Awal Kas minimal Rp 500.000 (ketik langsung atau klik pecahan uang).",
+      "3. Tekan 'Mulai Shift & Buka Kasir'.",
+      "4. Untuk tutup shift, klik ikon Keluar di pojok kiri bawah sidebar lalu masukkan uang kas aktual di laci.",
+    ].join("\n");
+  }
+  if (q.includes("burger") || q.includes("cafe") || q.includes("dapur") || q.includes("resep") || q.includes("bahan")) {
+    return [
+      "Panduan Bahan Dapur & Menu Cafe (Burger/Minuman):",
+      "1. Buka menu 'Produk' di sidebar (atau tombol 'Stok Masuk' di layar Kasir).",
+      "2. Pada Jalur 2 (Dapur & Menu Cafe), klik 'Tahap 1 • Stok Bahan Dapur' untuk mengisi bahan baku (roti, patty, keju, saus, dll.).",
+      "3. Klik 'Tahap 2 • Menu Cafe & Resep' untuk membuat menu & memasangkan takaran bahannya.",
+      "4. Saat pelanggan pesan di Kasir, pilih tab 'Cafe · Dapur' lalu tekan menu -> Bayar. Stok bahan dapur otomatis terpotong.",
+    ].join("\n");
+  }
+  if (q.includes("retail") || q.includes("barcode") || q.includes("scan") || q.includes("barang masuk")) {
+    return [
+      "Panduan Barang Masuk Retail & Scan Barcode:",
+      "1. Buka menu 'Produk' (atau tombol 'Stok Masuk' di layar Kasir).",
+      "2. Pada Jalur 1 (Toko Retail), klik '+ Catat Barang Masuk Retail', isi nama, kategori, jumlah (PCS), harga, dan expired.",
+      "3. Cetak label barcode dari tombol 'Daftar & Cetak Barcode' atau menu 'Label'.",
+      "4. Di layar Kasir, pilih tab 'Retail · Scan' lalu scan barcode di kotak 'Siap Scan' -> Bayar -> otomatis tersimpan di Pesanan.",
+    ].join("\n");
+  }
+  if (q.includes("void") || q.includes("batal") || q.includes("pesanan") || q.includes("struk")) {
+    return [
+      "Panduan Pesanan, Struk & Void:",
+      "1. Buka menu 'Pesanan' di sidebar untuk melihat semua transaksi yang otomatis tersimpan.",
+      "2. Pilih transaksi yang ingin dilihat untuk cetak ulang struk.",
+      "3. Untuk pembatalan (Void), klik Void pada detail pesanan — aksi ini memerlukan persetujuan PIN Supervisor.",
+    ].join("\n");
+  }
+  return [
+    "Saya Asisten Kasir POS Hendhy's Brownies (Mode Panduan Read-Only).",
+    "Kamu bisa tanyakan langkah-langkah tentang:",
+    "1. Cara Buka Shift (modal minimal Rp 500.000) & Tutup Shift",
+    "2. Cara input Barang Masuk Retail & Scan Barcode di Kasir",
+    "3. Cara input Bahan Dapur & atur Resep Menu Cafe (seperti Burger)",
+    "4. Cara cek Pesanan, cetak ulang struk, atau Void dengan PIN Supervisor",
+  ].join("\n");
+}
+
+async function askNvidiaWithFallback(
+  messages: Array<{ role: "user" | "assistant"; content: string }>,
+): Promise<{ reply: string; model: string; source: "nvidia" | "fallback" }> {
+  const apiKey = (Deno.env.get("NVIDIA_API_KEY") ?? "").trim();
+  const lastUserMsg =
+    [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
+  if (!apiKey) {
+    return {
+      reply: buildOfflinePosAnswer(lastUserMsg),
+      model: "offline-pos-guide",
+      source: "fallback",
+    };
+  }
+
+  const trimmedHistory = messages.slice(-8).map((m) => ({
+    role: m.role,
+    content: String(m.content ?? "").slice(0, 1200),
+  }));
+
+  for (const model of NVIDIA_FALLBACK_MODELS) {
+    try {
+      const response = await fetch(NVIDIA_CHAT_ENDPOINT, {
+        method: "POST",
+        signal: AbortSignal.timeout(12_000),
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: POS_ASSISTANT_SYSTEM_PROMPT },
+            ...trimmedHistory,
+          ],
+          temperature: 0.25,
+          top_p: 0.85,
+          max_tokens: 450,
+          stream: false,
+          chat_template_kwargs: { enable_thinking: false },
+        }),
+      });
+
+      if (!response.ok) {
+        continue;
+      }
+
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const rawContent = data?.choices?.[0]?.message?.content ?? "";
+      const cleaned = stripThinkingTags(rawContent);
+      if (cleaned.length > 0) {
+        return { reply: cleaned, model, source: "nvidia" };
+      }
+    } catch {
+      // Lanjut otomatis ke model cadangan berikutnya
+      continue;
+    }
+  }
+
+  return {
+    reply: buildOfflinePosAnswer(lastUserMsg),
+    model: "offline-pos-guide",
+    source: "fallback",
+  };
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -429,6 +582,52 @@ Deno.serve(async (req: Request) => {
       ok: true,
       syncedCount: collectionRows.length,
       serverTime: nowIso,
+    });
+  }
+
+  // 6. Asisten Kasir AI (100% Read-Only, NVIDIA NIM Auto-Fallback + Offline Guide)
+  if (route === "/api/assistant/chat" && req.method === "POST") {
+    let body: {
+      message?: string;
+      history?: Array<{ role?: string; content?: string }>;
+    };
+    try {
+      body = (await req.json()) as typeof body;
+    } catch {
+      return jsonResponse({ ok: false, message: "Format permintaan tidak valid." }, 400);
+    }
+
+    const message = (body.message ?? "").trim();
+    if (!message) {
+      return jsonResponse({ ok: false, message: "Pertanyaan tidak boleh kosong." }, 400);
+    }
+
+    const historyMessages: Array<{ role: "user" | "assistant"; content: string }> =
+      Array.isArray(body.history)
+        ? body.history
+            .filter(
+              (item): item is { role: "user" | "assistant"; content: string } =>
+                (item?.role === "user" || item?.role === "assistant") &&
+                typeof item?.content === "string" &&
+                item.content.trim().length > 0,
+            )
+            .slice(-8)
+        : [];
+
+    const conversation = [
+      ...historyMessages,
+      { role: "user" as const, content: message.slice(0, 1000) },
+    ];
+
+    const result = await askNvidiaWithFallback(conversation);
+
+    return jsonResponse({
+      ok: true,
+      reply: result.reply,
+      model: result.model,
+      source: result.source,
+      readOnly: true,
+      timestamp: new Date().toISOString(),
     });
   }
 

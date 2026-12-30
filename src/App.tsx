@@ -6,6 +6,7 @@ import { PwaProvider } from './context/PwaContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { ShiftProvider, useShift } from './context/ShiftContext';
 import { ToastProvider, useToast } from './context/ToastContext';
+import { PosAssistantWidget } from './components/assistant/PosAssistantWidget';
 import { AppUpdateBanner } from './components/pwa/AppUpdateBanner';
 import { InstallGuideModal } from './components/pwa/InstallAppBanner';
 import type { UserRole } from './types/auth';
@@ -218,6 +219,7 @@ export default function App() {
         </CloudSyncProvider>
         <AppUpdateBanner />
         <InstallGuideModal />
+        <PosAssistantWidget />
       </PwaProvider>
     </ToastProvider>
   );
