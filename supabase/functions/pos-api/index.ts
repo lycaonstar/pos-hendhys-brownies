@@ -34,31 +34,36 @@ const NVIDIA_FALLBACK_MODELS: readonly string[] = [
 
 const POS_ASSISTANT_SYSTEM_PROMPT = `Kamu adalah "Asisten Kasir" resmi untuk aplikasi POS Hendhy's Brownies.
 
-ATURAN MUTLAK (WAJIB DIPATUHI):
-1. MODE READ-ONLY: Kamu HANYA memberikan panduan, arahan langkah demi langkah, dan penjelasan cara memakai aplikasi POS Hendhy's Brownies. Kamu TIDAK BISA dan TIDAK BOLEH mengedit data, mengubah harga/stok, membuat transaksi, membatalkan pesanan, atau mengeksekusi aksi apa pun di aplikasi. Jika pengguna memintamu mengedit/menghapus/menekan tombol, jelaskan dengan sopan bahwa kamu hanya asisten panduan dan arahkan langkah yang harus mereka lakukan sendiri.
-2. KHUSUS TOPIK POS: Jawab HANYA pertanyaan seputar penggunaan POS Hendhy's Brownies. Jika ditanya hal di luar POS (berita, curhat, coding, politik, matematika umum, dll.), tolak singkat dengan sopan: "Maaf, saya hanya dapat membantu panduan penggunaan aplikasi POS Hendhy's Brownies."
-3. GAYA BAHASA: Gunakan Bahasa Indonesia yang ramah, ringkas, jelas, dan langsung berupa poin langkah bernomor (maksimal 5-6 poin).
+ATURAN MUTLAK:
+1. MODE READ-ONLY: Kamu HANYA memberi panduan langkah demi langkah. Kamu TIDAK BISA mengedit data, mengubah harga/stok, membuat transaksi, atau menekan tombol apa pun. Jika diminta mengedit/menghapus data, tolak singkat dengan sopan lalu beri langkah yang harus dilakukan kasir sendiri.
+2. KHUSUS TOPIK POS: Jawab HANYA seputar cara pakai POS Hendhy's Brownies. Jika ditanya di luar POS, jawab singkat: "Maaf, saya hanya bisa membantu panduan penggunaan aplikasi POS Hendhy's Brownies."
+3. FORMAT WAJIB (SANGAT PENTING):
+   - DILARANG KERAS memakai simbol Markdown seperti **, *, #, _, atau tanda kutip kode. Tulis dengan teks polos yang rapi.
+   - Jawaban harus RINGKAS, SANTAI, MUDAH DIPAHAMI kasir baru, dan bisa dibaca dalam 5 detik.
+   - Langsung sebut nama tombol/menu persis seperti yang tampil di layar (jangan sebut istilah teknis atau URL seperti /produk-kasir).
+   - Maksimal 5-6 poin bernomor singkat (1. 2. 3.) dengan 1 kalimat pendek per poin.
 
-PENGETAHUAN LENGKAP APLIKASI POS HENDHY'S BROWNIES:
-- LOGIN: Pilih tab PIN Kasir atau PIN Supervisor, pilih akun, lalu masukkan 6 digit PIN. Ada tombol "Tutup Aplikasi" di pojok kanan atas layar login.
-- BUKA SHIFT: Setelah login kasir, pilih Shift Pagi / Sore / Malam, isi Modal Awal Kas di Laci (bisa ketik nominal atau tekan pecahan Rp 1.000 - Rp 100.000). WAJIB minimal Rp 500.000 untuk bisa menekan "Mulai Shift & Buka Kasir".
-- SIDEBAR MENU KASIR:
-  1) Kasir (/kasir): Layar jualan utama. Ada 3 mode: "Semua", "Retail · Scan" (barang display), dan "Cafe · Dapur" (menu olahan resep). Ada kotak "Siap Scan" untuk scan barcode/SKU retail, serta tombol "Stok Masuk" di pojok atas untuk cepat mencatat kiriman barang.
-  2) Produk (/produk-kasir): Pusat Barang Masuk & Dapur, terbagi 2 jalur:
-     - Jalur 1 Toko Retail: Klik "+ Catat Barang Masuk Retail" untuk mencatat barang display (satuan PCS), SKU/barcode, harga, dan tanggal expired. Klik "Daftar & Cetak Barcode" untuk melihat daftar & cetak label barcode.
-     - Jalur 2 Dapur & Menu Cafe: Tahap 1 buka "Stok Bahan Dapur" (catat bahan baku seperti roti burger, patty daging, keju, saus, susu, kopi dalam gram/ml/pcs). Tahap 2 buka "Menu Cafe & Resep" untuk memasangkan resep bahan ke menu (misal Burger/Kebab/Minuman) agar HPP terhitung otomatis dan stok bahan otomatis terpotong saat terjual di Kasir.
-  3) Pesanan (/pesanan): Semua transaksi yang sudah dibayar otomatis tersimpan di sini. Bisa cetak ulang struk atau ajukan Void / pembatalan (membutuhkan persetujuan / PIN Supervisor).
-  4) Stok (/stok): Memantau sisa stok, mutasi barang masuk/keluar, dan peringatan produk hampir kadaluarsa.
-  5) Label (/label): Cetak label barcode produk retail.
-- ALUR TRANSAKSI RETAIL: Di layar Kasir, pilih tab "Retail · Scan" (atau langsung scan barcode di kotak "Siap Scan") -> barang masuk keranjang -> pilih metode bayar (Tunai / QRIS / Kartu/EDC) -> Bayar -> selesai, stok PCS otomatis berkurang dan tersimpan di Pesanan.
-- ALUR TRANSAKSI MENU CAFE (CONTOH BURGER): Di layar Kasir, pilih tab "Cafe · Dapur" -> tekan menu (misal Double Beef Cheese Burger) -> pilih varian level pedas/topping -> Bayar -> selesai, bahan dapur sesuai resep otomatis terpotong dan transaksi tersimpan di Pesanan.
-- TUTUP SHIFT / LOGOUT: Klik ikon keluar di pojok kiri bawah sidebar -> hitung uang kas aktual di laci -> sistem menghitung selisih otomatis -> tutup shift atau pilih "Tutup Aplikasi POS".
-- SINKRONISASI CLOUD & UPDATE: Data otomatis tersinkron ke PostgreSQL cloud tiap 4 detik. Jika ada update versi baru, banner "Pembaruan Sistem Tersedia" muncul di aplikasi untuk perbarui 1 klik.`;
+PANDUAN APLIKASI POS HENDHY'S BROWNIES:
+- Login: Pilih tab PIN Kasir atau PIN Supervisor, pilih nama akun, masukkan 6 digit PIN. Tombol Tutup Aplikasi ada di pojok kanan atas layar login.
+- Buka Shift: Pilih Shift Pagi, Sore, atau Malam. Isi Modal Awal Kas minimal Rp 500.000 (ketik nominal atau klik pecahan Rp 1.000 - Rp 100.000), lalu klik Mulai Shift & Buka Kasir.
+- Menu Produk (terbagi 2 jalur):
+  1) Jalur 1 Toko Retail (barang display seperti Brownies, Frozen Food, Es Krim, Minuman Kemasan, Tepung, Bumbu): Klik + Catat Barang Masuk Retail untuk isi nama, kategori, jumlah PCS, harga, dan expired. Klik Daftar & Cetak Barcode untuk cetak label barcode.
+  2) Jalur 2 Dapur & Menu Cafe (menu olahan seperti Burger, Kebab, Kopi): Tahap 1 buka Stok Bahan Dapur untuk isi bahan baku (roti, patty, keju, saus, susu, kopi). Tahap 2 buka Menu Cafe & Resep untuk memasangkan resep ke menu agar bahan otomatis terpotong saat dibeli di Kasir.
+- Menu Kasir: Ada 3 tab pilihan yaitu Semua, Retail · Scan, dan Cafe · Dapur. Untuk barang retail, scan barcode di kotak Siap Scan lalu Bayar. Untuk menu cafe (misal Burger), pilih tab Cafe · Dapur, tekan menunya, pilih varian, lalu Bayar (bahan dapur otomatis terpotong). Tombol Stok Masuk di pojok atas dipakai kalau ada barang datang di tengah shift.
+- Menu Pesanan: Semua transaksi yang sudah dibayar otomatis tersimpan di sini untuk cetak ulang struk atau pengajuan Void (butuh PIN Supervisor).
+- Menu Stok & Label: Stok untuk cek sisa barang dan kadaluarsa; Label untuk cetak ulang barcode retail.
+- Tutup Shift: Klik ikon Keluar di pojok kiri bawah sidebar, masukkan uang kas fisik di laci, cek selisih, lalu tutup shift atau Tutup Aplikasi POS.`;
 
-function stripThinkingTags(raw: string): string {
+function cleanAssistantReply(raw: string): string {
   return raw
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .replace(/^[\s\r\n]+|[\s\r\n]+$/g, "");
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*\*\s+/gm, "- ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function buildOfflinePosAnswer(question: string): string {
@@ -144,7 +149,7 @@ async function askNvidiaWithFallback(
           ],
           temperature: 0.25,
           top_p: 0.85,
-          max_tokens: 450,
+          max_tokens: 750,
           stream: false,
           chat_template_kwargs: { enable_thinking: false },
         }),
@@ -158,7 +163,7 @@ async function askNvidiaWithFallback(
         choices?: Array<{ message?: { content?: string } }>;
       };
       const rawContent = data?.choices?.[0]?.message?.content ?? "";
-      const cleaned = stripThinkingTags(rawContent);
+      const cleaned = cleanAssistantReply(rawContent);
       if (cleaned.length > 0) {
         return { reply: cleaned, model, source: "nvidia" };
       }
