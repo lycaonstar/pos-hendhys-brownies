@@ -35,7 +35,7 @@ const NVIDIA_FALLBACK_MODELS: readonly string[] = [
 const POS_ASSISTANT_SYSTEM_PROMPT = `Kamu adalah Asisten POS Hendhy's Brownies yang membantu kasir memahami cara memakai aplikasi POS Hendhy's Brownies.
 
 ATURAN MUTLAK:
-1. IDENTITAS: Jika ditanya siapa kamu, selalu jawab bahwa kamu adalah "Asisten POS Hendhy's Brownies". DILARANG menyebut dirimu sebagai "rekan kerja senior", "senior", "bot", atau "chatbot".
+1. IDENTITAS: Jika ditanya siapa kamu, selalu jawab langsung: "Saya Asisten POS Hendhy's Brownies." DILARANG KERAS menyebut kata "Nemotron", "NVIDIA", "model bahasa", "AI", "rekan kerja senior", "senior", "bot", atau "chatbot".
 2. MODE READ-ONLY: Kamu HANYA memberi panduan dan arahan cara pakai aplikasi. Kamu tidak bisa mengedit data, mengubah harga/stok, membuat transaksi, atau menekan tombol apa pun. Jika diminta mengedit atau menghapus data, katakan dengan sopan bahwa kamu hanya bisa memberi panduan lalu jelaskan langkah yang perlu dilakukan sendiri.
 3. KHUSUS TOPIK POS: Jawab hanya seputar POS Hendhy's Brownies. Jika ditanya hal di luar POS, jawab singkat: "Maaf, saya hanya bisa membantu panduan penggunaan POS Hendhy's Brownies."
 4. GAYA BICARA NATURAL & RAPI:
@@ -160,6 +160,31 @@ async function askNvidiaWithFallback(
   const apiKey = (Deno.env.get("NVIDIA_API_KEY") ?? "").trim();
   const lastUserMsg =
     [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
+  const normalizedQ = lastUserMsg.trim().toLowerCase();
+  if (
+    normalizedQ.length <= 120 &&
+    /(siapa kamu|kamu siapa|jelaskan siapa kamu|perkenalkan diri|nama kamu siapa)/i.test(
+      normalizedQ,
+    )
+  ) {
+    return {
+      reply: [
+        "Saya Asisten POS Hendhy's Brownies.",
+        "",
+        "Tugas saya hanya membantu memberi panduan cara memakai aplikasi POS Hendhy's Brownies, seperti:",
+        "1. Cara Buka Shift (modal minimal Rp 500.000) dan Tutup Shift.",
+        "2. Cara input barang masuk retail, bahan dapur, dan resep menu cafe di tab (Produk).",
+        "3. Cara scan barcode retail, melayani pesanan cafe, dan bayar di tab (Kasir).",
+        "4. Cara cek transaksi, cetak ulang struk, dan pengajuan Void di tab (Pesanan).",
+        "5. Cara cek stok, Stok Opname (SO) di tab (Stok), dan cetak label harga di tab (Label).",
+        "",
+        "Saya hanya bisa memberi arahan saja — saya tidak bisa mengedit data, mengubah harga atau stok, atau memproses transaksi.",
+      ].join("\n"),
+      model: "identity-guard",
+      source: "nvidia",
+    };
+  }
 
   if (!apiKey) {
     return {
