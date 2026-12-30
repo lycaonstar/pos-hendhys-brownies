@@ -177,7 +177,7 @@ export function IngredientStockInModal({
     if (!canSubmit) return;
     setSubmitError(null);
 
-    const actorName = user?.name ?? 'Kasir';
+    const actorName = user?.displayLabel ?? user?.name ?? 'Kasir';
     const validTotalCost = totalCost;
     const trimmedExpiry = expiryDate.trim() || undefined;
     const trimmedNote = note.trim() || undefined;

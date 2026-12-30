@@ -200,7 +200,7 @@ export function IngredientWasteModal({
         reason: finalReason,
         note: note.trim() || undefined,
         proofImageUrl,
-        actorName: user?.name ?? 'Kasir',
+        actorName: user?.displayLabel ?? user?.name ?? 'Kasir',
       });
       onSaved({
         ingredient: result.ingredient,

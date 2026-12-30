@@ -103,6 +103,7 @@ export default function StockPage() {
   const [categories, setCategories] = useState<CategoryItem[]>(() => getCategories());
   const [mutations, setMutations] = useState<StockMutation[]>(() => getStockMutations());
   const [activeTab, setActiveTab] = useState<StockTab>('all');
+  const [mutationTypeFilter, setMutationTypeFilter] = useState<'all' | StockMutation['type']>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [isTableExpanded, setIsTableExpanded] = useState(false);
@@ -188,14 +189,33 @@ export default function StockPage() {
     });
   }, [retailProducts, categoryFilter, activeTab, searchQuery]);
 
+  const mutationCounts = useMemo(() => {
+    const counts: Record<'all' | StockMutation['type'], number> = {
+      all: mutations.length,
+      opname: 0,
+      in: 0,
+      sale: 0,
+      void_return: 0,
+    };
+    for (const entry of mutations) {
+      if (entry.type in counts) {
+        counts[entry.type] += 1;
+      }
+    }
+    return counts;
+  }, [mutations]);
+
   const filteredMutations = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return mutations;
     return mutations.filter((entry) => {
+      if (mutationTypeFilter !== 'all' && entry.type !== mutationTypeFilter) {
+        return false;
+      }
+      if (!query) return true;
       const hay = `${entry.productName} ${entry.batchCode ?? ''} ${entry.note ?? ''} ${entry.actorName}`.toLowerCase();
       return hay.includes(query);
     });
-  }, [mutations, searchQuery]);
+  }, [mutations, mutationTypeFilter, searchQuery]);
 
   const visibleProducts = useMemo(
     () => (isTableExpanded ? filteredProducts : filteredProducts.slice(0, PREVIEW_LIMIT)),
@@ -414,8 +434,47 @@ export default function StockPage() {
           </div>
         </div>
 
-        {/* Baris 2: Pil Kategori */}
-        {activeTab !== 'mutations' && (
+        {/* Baris 2: Pil Kategori (Stok) atau Pil Jenis Mutasi (Riwayat Mutasi) */}
+        {activeTab === 'mutations' ? (
+          <div className="flex flex-wrap items-center gap-2 lg:pl-1">
+            {(
+              [
+                { value: 'all', label: 'Semua Mutasi' },
+                { value: 'opname', label: 'Stok Opname (SO)' },
+                { value: 'in', label: 'Stok Masuk' },
+                { value: 'sale', label: 'Penjualan' },
+                { value: 'void_return', label: 'Retur Void' },
+              ] as const
+            ).map((pill) => {
+              const active = mutationTypeFilter === pill.value;
+              const count = mutationCounts[pill.value];
+              return (
+                <button
+                  key={pill.value}
+                  type="button"
+                  onClick={() => {
+                    setMutationTypeFilter(pill.value);
+                    setIsTableExpanded(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                    active
+                      ? 'bg-[#6D28D9] text-white shadow-sm'
+                      : 'bg-white border border-[#E9E4F5] text-[#6B6080] hover:border-[#6D28D9]/40 hover:text-[#6D28D9]'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10.5px] tabular-nums leading-none ${
+                      active ? 'bg-white/20 text-white' : 'bg-[#F3E8FF] text-[#6D28D9]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
           <div className="flex flex-wrap items-center gap-2.5 lg:pl-1">
             {categoryPills.map((pill) => {
               const active = categoryFilter === pill.value;

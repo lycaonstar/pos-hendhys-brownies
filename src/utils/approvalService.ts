@@ -143,6 +143,12 @@ export function approveApprovalRequest(id: string, supervisorName: string): Appr
         const parsedOrders = JSON.parse(rawOrders) as unknown;
         if (Array.isArray(parsedOrders)) {
           const voidedAt = new Date().toISOString();
+          const requester = (target.cashierName ?? '').trim();
+          const approver = resolvedBy.trim();
+          const voidAuditActor =
+            requester && requester.toLowerCase() !== approver.toLowerCase()
+              ? `${requester} (Disetujui: ${approver})`
+              : approver || requester || 'Supervisor';
           const voidedOrders: CompletedOrder[] = [];
           let changed = false;
           const nextOrders = (parsedOrders as CompletedOrder[]).map((order) => {
@@ -154,7 +160,7 @@ export function approveApprovalRequest(id: string, supervisorName: string): Appr
                 status: 'voided' as const,
                 voidReason: target.reason,
                 voidedAt,
-                voidedBy: resolvedBy,
+                voidedBy: voidAuditActor,
               };
             }
             return order;
@@ -169,7 +175,7 @@ export function approveApprovalRequest(id: string, supervisorName: string): Appr
                 restoreStockForVoid(
                   order.items.map((item) => ({ productId: item.productId, qty: item.qty })),
                   getOrderDisplayLabel(order.invoice),
-                  resolvedBy,
+                  voidAuditActor,
                 );
               }
             }

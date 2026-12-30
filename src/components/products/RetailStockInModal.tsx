@@ -230,7 +230,7 @@ export function RetailStockInModal({
     const validCostPrice = isSupervisor && costPrice > 0 ? costPrice : undefined;
     const trimmedNote = note.trim() || undefined;
     const trimmedExpiry = expiryDate.trim() || undefined;
-    const actorName = user?.name ?? 'Kasir';
+    const actorName = user?.displayLabel ?? user?.name ?? 'Kasir';
 
     try {
       let targetProductId = selectedProductId;
