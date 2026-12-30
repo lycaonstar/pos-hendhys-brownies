@@ -134,8 +134,8 @@ export default function AppShell({
         aria-label="Navigasi utama"
         className="hidden md:flex md:flex-col md:items-center md:w-20 md:shrink-0 md:sticky md:top-0 md:h-dvh bg-deep-velvet-purple text-white py-3.5 select-none z-20"
       >
-        {/* Logo Mungil */}
-        <div className="w-11 h-11 rounded-full overflow-hidden border border-champagne-gold/45 bg-velvet-night shadow-sm shrink-0 mb-3">
+        {/* Logo HD */}
+        <div className="w-14 h-14 rounded-2xl overflow-hidden border border-champagne-gold/60 bg-velvet-night shadow-[0_6px_18px_-6px_rgba(216,179,106,0.45)] shrink-0 mb-3">
           <img
             src="/assets/logo-hendhys.jpg"
             alt="Hendhy's Brownies"
@@ -227,7 +227,7 @@ export default function AppShell({
           <img
             src="/assets/logo-hendhys.jpg"
             alt="Hendhy's Brownies"
-            className="w-8 h-8 rounded-full object-cover border border-champagne-gold/50 shrink-0"
+            className="w-9 h-9 rounded-xl object-cover border border-champagne-gold/60 shrink-0"
           />
           <span className="text-sm font-bold truncate">Hendhy&apos;s Brownies</span>
         </div>
@@ -272,7 +272,7 @@ export default function AppShell({
                   <img
                     src="/assets/logo-hendhys.jpg"
                     alt="Hendhy's Brownies"
-                    className="w-9 h-9 rounded-full object-cover border border-champagne-gold/50 shrink-0"
+                    className="w-10 h-10 rounded-xl object-cover border border-champagne-gold/60 shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-bold truncate">Hendhy&apos;s Brownies</p>
