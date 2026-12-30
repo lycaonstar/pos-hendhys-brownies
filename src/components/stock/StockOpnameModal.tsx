@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   CheckCircle2,
   ChefHat,
   ClipboardCheck,
   Package,
   RotateCcw,
+  ScanBarcode,
   Search,
   X,
 } from 'lucide-react';
@@ -45,6 +46,13 @@ export function StockOpnameModal({
   const [retailCounts, setRetailCounts] = useState<Record<string, string>>({});
   const [ingredientCounts, setIngredientCounts] = useState<Record<string, string>>({});
   const [generalNote, setGeneralNote] = useState('');
+  const [scanInput, setScanInput] = useState('');
+  const [lastScanned, setLastScanned] = useState<{
+    ok: boolean;
+    productId?: string;
+    text: string;
+  } | null>(null);
+  const scanInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +63,15 @@ export function StockOpnameModal({
     setRetailCounts({});
     setIngredientCounts({});
     setGeneralNote('');
+    setScanInput('');
+    setLastScanned(null);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || scope !== 'retail') return;
+    const timer = window.setTimeout(() => scanInputRef.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, [open, scope]);
 
   useEffect(() => {
     if (!open) return;
@@ -163,9 +179,48 @@ export function StockOpnameModal({
   const handleResetInputs = () => {
     if (scope === 'retail') {
       setRetailCounts({});
+      setLastScanned(null);
     } else {
       setIngredientCounts({});
     }
+  };
+
+  const handleScanKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const code = scanInput.trim();
+    if (!code) return;
+
+    const codeLower = code.toLowerCase();
+    const matched =
+      retailProducts.find((p) => p.sku.trim().toLowerCase() === codeLower) ??
+      retailProducts.find((p) => p.name.trim().toLowerCase() === codeLower);
+
+    if (!matched) {
+      setLastScanned({
+        ok: false,
+        text: `SKU "${code}" tidak ditemukan di Produk Retail`,
+      });
+      setScanInput('');
+      return;
+    }
+
+    setRetailCounts((prev) => {
+      const currentRaw = prev[matched.id];
+      const currentVal =
+        currentRaw !== undefined && currentRaw.trim() !== '' && Number.isFinite(Number(currentRaw))
+          ? Math.max(0, Number(currentRaw))
+          : 0;
+      const nextVal = currentVal + 1;
+      setLastScanned({
+        ok: true,
+        productId: matched.id,
+        text: `${matched.sku} • ${matched.name} → Fisik: ${nextVal} pcs`,
+      });
+      return { ...prev, [matched.id]: String(nextVal) };
+    });
+
+    setScanInput('');
   };
 
   const handleSubmit = () => {
@@ -372,6 +427,40 @@ export function StockOpnameModal({
               </button>
             </div>
           </div>
+
+          {/* Scan Bar Khusus SO Retail (+1 per Scan) */}
+          {scope === 'retail' && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex-1 min-w-[240px] flex items-center gap-2.5 h-10 px-3.5 rounded-xl bg-white border-2 border-[#6D28D9]/45 focus-within:border-[#6D28D9] focus-within:ring-2 focus-within:ring-[#6D28D9]/15 transition-all">
+                <ScanBarcode className="w-4 h-4 text-[#6D28D9] shrink-0" />
+                <input
+                  ref={scanInputRef}
+                  type="text"
+                  value={scanInput}
+                  onChange={(e) => setScanInput(e.target.value)}
+                  onKeyDown={handleScanKeyDown}
+                  placeholder="Scan barcode / ketik SKU lalu Enter (tiap scan +1 stok fisik)..."
+                  aria-label="Scan barcode stok opname retail"
+                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-[#1F1633] placeholder:text-[#6B6080]/80 focus:outline-none"
+                />
+                <span className="px-2 py-0.5 rounded-full bg-[#F3E8FF] text-[#6D28D9] text-[10.5px] font-bold shrink-0">
+                  +1 / Scan
+                </span>
+              </div>
+
+              {lastScanned && (
+                <div
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border max-w-full truncate ${
+                    lastScanned.ok
+                      ? 'bg-[#ECFDF5] border-[#10B981]/40 text-[#047857]'
+                      : 'bg-[#FFF1F2] border-[#F43F5E]/40 text-[#BE123C]'
+                  }`}
+                >
+                  {lastScanned.text}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Tabel Input Stok Fisik */}
@@ -398,13 +487,17 @@ export function StockOpnameModal({
                       : 0;
                   const diffValue = Math.round(diff * (product.costPrice ?? 0));
 
+                  const isJustScanned = lastScanned?.ok && lastScanned.productId === product.id;
+
                   return (
                     <tr
                       key={product.id}
                       className={
-                        diff !== 0
-                          ? 'bg-[#FEFCE8]/60 hover:bg-[#FEF9C3]/50 transition-colors'
-                          : 'hover:bg-[#F8F7FC]/80 transition-colors'
+                        isJustScanned
+                          ? 'bg-[#ECFDF5] transition-colors'
+                          : diff !== 0
+                            ? 'bg-[#FEFCE8]/60 hover:bg-[#FEF9C3]/50 transition-colors'
+                            : 'hover:bg-[#F8F7FC]/80 transition-colors'
                       }
                     >
                       <td className="py-2.5 px-4">

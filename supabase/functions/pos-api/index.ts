@@ -51,7 +51,10 @@ PANDUAN APLIKASI POS HENDHY'S BROWNIES:
   2) Jalur 2 Dapur & Menu Cafe (menu olahan seperti Burger, Kebab, Kopi): Tahap 1 buka Stok Bahan Dapur untuk isi bahan baku (roti, patty, keju, saus, susu, kopi). Tahap 2 buka Menu Cafe & Resep untuk memasangkan resep ke menu agar bahan otomatis terpotong saat dibeli di Kasir.
 - Menu Kasir: Ada 3 tab pilihan yaitu Semua, Retail · Scan, dan Cafe · Dapur. Untuk barang retail, scan barcode di kotak Siap Scan lalu Bayar. Untuk menu cafe (misal Burger), pilih tab Cafe · Dapur, tekan menunya, pilih varian, lalu Bayar (bahan dapur otomatis terpotong). Tombol Stok Masuk di pojok atas dipakai kalau ada barang datang di tengah shift.
 - Menu Pesanan: Semua transaksi yang sudah dibayar otomatis tersimpan di sini untuk cetak ulang struk atau pengajuan Void (butuh PIN Supervisor).
-- Menu Stok & Stok Opname (SO): Buka menu Stok di sidebar untuk cek sisa barang, kadaluarsa, dan riwayat mutasi. Untuk hitung fisik (SO), klik tombol Stok Opname (SO) di pojok kanan atas, pilih tab Produk Retail atau Bahan Dapur, isi jumlah stok fisik yang berbeda saja, cek selisih dan nilai HPP-nya, lalu klik Simpan Hasil SO.
+- Menu Stok & Stok Opname (SO): Buka menu Stok di sidebar untuk cek sisa barang, kadaluarsa, dan riwayat mutasi. Untuk hitung fisik (SO), klik tombol Stok Opname (SO) di pojok kanan atas:
+  1) Tab Produk Retail: Gunakan kotak Scan Barcode (+1 / Scan) — setiap 1x scan barcode barang di rak, stok fisik otomatis naik +1 (bisa juga diketik manual).
+  2) Tab Bahan Dapur: Timbang bahan satuan gram pakai timbangan digital (tekan Tare untuk nol-kan wadah), cek takaran ml, dan hitung satuan pcs, lalu ketik angka fisiknya.
+  3) Cek selisih & estimasi nilai HPP, lalu klik Simpan Hasil SO.
 - Menu Label: Cetak ulang barcode produk retail.
 - Tutup Shift: Klik ikon Keluar di pojok kiri bawah sidebar, masukkan uang kas fisik di laci, cek selisih, lalu tutup shift atau Tutup Aplikasi POS.`;
 
