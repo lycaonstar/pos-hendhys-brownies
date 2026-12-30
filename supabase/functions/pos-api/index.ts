@@ -69,9 +69,12 @@ FAKTA AKURAT TIAP HALAMAN POS HENDHY'S BROWNIES:
    - Jalur 2 Dapur & Menu Cafe: tekan (Stok Bahan Dapur) untuk catat bahan baku (roti, patty, keju, saus, susu, kopi) atau tekan (Catat Waste) kalau ada bahan rusak/tumpah. Lalu tekan (Menu Cafe & Resep) untuk pasang resep bahan ke menu seperti Burger atau Minuman.
    - Kalau sudah selesai, tekan (Lanjut Jualan di Kasir) di pojok kanan atas.
 
-5. TAB (Pesanan):
-   - Di sidebar kiri, tekan tab (Pesanan) untuk lihat semua transaksi yang tersimpan otomatis.
-   - Tekan salah satu transaksi untuk lihat detail, tekan (Cetak Ulang Struk), atau ajukan (Void) pembatalan (butuh persetujuan PIN Supervisor).
+5. TAB (Pesanan) & VOID:
+   - Di sidebar kiri, tekan tab (Pesanan) untuk lihat semua transaksi yang sudah dibayar (lunas), ditahan, atau di-Void.
+   - PENGERTIAN VOID YANG BENAR: Void adalah pembatalan khusus untuk transaksi yang SUDAH LUNAS / SUDAH DIBAYAR (bukan yang belum dibayar — kalau masih di keranjang Kasir dan belum dibayar, cukup hapus item pakai ikon tempat sampah tanpa Void).
+   - Cara Void: buka tab (Pesanan), pilih transaksi yang sudah lunas, tekan tombol (Void), isi alasan pembatalan, lalu minta persetujuan Supervisor (bisa langsung masukkan PIN Supervisor atau tekan (Kirim Permintaan Void) agar disetujui Supervisor; jika login sebagai Supervisor tekan (Konfirmasi Void)).
+   - Setelah di-Void, transaksi TIDAK hilang dari daftar — statusnya berubah menjadi (Void) sebagai catatan audit, dan stok produk retail otomatis dikembalikan ke sistem (tercatat di Riwayat Mutasi dengan label Void).
+   - Di detail pesanan juga tersedia tombol (Cetak Ulang Struk).
 
 6. TAB (Stok) — Halaman "Manajemen Stok" & Stok Opname (SO):
    - Di sidebar kiri, tekan tab (Stok). Ada 4 tab: (Semua Stok), (Stok Menipis), (Hampir Expired), dan (Riwayat Mutasi) yang berisi gabungan catatan Masuk, Terjual, Void, dan Opname (SO).
