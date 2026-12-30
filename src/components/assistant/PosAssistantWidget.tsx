@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   Bot,
+  GripHorizontal,
   Loader2,
   Lock,
   MessageCircleQuestion,
@@ -54,6 +61,21 @@ export function PosAssistantWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+
+  const panelRef = useRef<HTMLElement | null>(null);
+  const dragOriginRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startOffsetX: number;
+    startOffsetY: number;
+    baseLeft: number;
+    baseTop: number;
+    panelWidth: number;
+    panelHeight: number;
+  } | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -151,15 +173,91 @@ export function PosAssistantWidget() {
     setInput('');
   };
 
+  const handleClose = () => {
+    setIsOpen(false);
+    setIsDragging(false);
+    dragOriginRef.current = null;
+    setDragOffset({ x: 0, y: 0 });
+  };
+
+  const handleOpen = () => {
+    setDragOffset({ x: 0, y: 0 });
+    setIsOpen(true);
+  };
+
+  const handleHeaderPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const rect = panel.getBoundingClientRect();
+    dragOriginRef.current = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startOffsetX: dragOffset.x,
+      startOffsetY: dragOffset.y,
+      baseLeft: rect.left - dragOffset.x,
+      baseTop: rect.top - dragOffset.y,
+      panelWidth: rect.width,
+      panelHeight: rect.height,
+    };
+    setIsDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleHeaderPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const origin = dragOriginRef.current;
+    if (!origin || origin.pointerId !== event.pointerId) return;
+
+    const rawX = origin.startOffsetX + (event.clientX - origin.startClientX);
+    const rawY = origin.startOffsetY + (event.clientY - origin.startClientY);
+
+    const margin = 8;
+    const minX = margin - origin.baseLeft;
+    const maxX = window.innerWidth - margin - origin.panelWidth - origin.baseLeft;
+    const minY = margin - origin.baseTop;
+    const maxY = window.innerHeight - margin - origin.panelHeight - origin.baseTop;
+
+    const clampedX = Math.min(Math.max(rawX, minX), maxX);
+    const clampedY = Math.min(Math.max(rawY, minY), maxY);
+    setDragOffset({ x: clampedX, y: clampedY });
+  };
+
+  const handleHeaderPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const origin = dragOriginRef.current;
+    if (!origin || origin.pointerId !== event.pointerId) return;
+    dragOriginRef.current = null;
+    setIsDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   return (
     <div className="fixed bottom-4 left-4 md:left-24 z-40 font-sans">
       {isOpen ? (
         <section
+          ref={panelRef}
           aria-label="Asisten Kasir POS Hendhy's Brownies"
-          className="w-[min(370px,calc(100vw-2rem))] h-[min(520px,calc(100dvh-6rem))] rounded-3xl bg-white border border-[#D8B36A]/45 shadow-[0_24px_64px_-18px_rgba(38,13,78,0.45)] flex flex-col overflow-hidden"
+          style={{
+            transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)`,
+          }}
+          className={`w-[min(370px,calc(100vw-2rem))] h-[min(520px,calc(100dvh-6rem))] rounded-3xl bg-white border border-[#D8B36A]/45 shadow-[0_24px_64px_-18px_rgba(38,13,78,0.45)] flex flex-col overflow-hidden ${
+            isDragging ? 'select-none shadow-[0_28px_72px_-16px_rgba(38,13,78,0.6)]' : ''
+          }`}
         >
-          {/* Header Mewah */}
-          <header className="px-4 py-3.5 bg-gradient-to-r from-[#260D4E] via-[#34126B] to-[#260D4E] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#D8B36A]/30">
+          {/* Header Mewah (Tekan Tahan & Tarik untuk Geser) */}
+          <header
+            onPointerDown={handleHeaderPointerDown}
+            onPointerMove={handleHeaderPointerMove}
+            onPointerUp={handleHeaderPointerUp}
+            onPointerCancel={handleHeaderPointerUp}
+            title="Tekan tahan & tarik untuk memindahkan posisi"
+            className={`px-4 py-3 bg-gradient-to-r from-[#260D4E] via-[#34126B] to-[#260D4E] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#D8B36A]/30 touch-none select-none ${
+              isDragging ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-2xl bg-[#D8B36A]/20 border border-[#D8B36A]/55 text-[#F4D996] flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5" />
@@ -168,10 +266,11 @@ export function PosAssistantWidget() {
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm font-bold truncate">Asisten Kasir</h2>
                   <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+                  <GripHorizontal className="w-3.5 h-3.5 text-white/45 shrink-0" />
                 </div>
                 <p className="inline-flex items-center gap-1 text-[10.5px] text-[#F4D996] font-medium">
                   <Lock className="w-2.5 h-2.5 shrink-0" />
-                  <span>Mode Panduan • Tidak Bisa Edit Data</span>
+                  <span>Mode Panduan • Tarik Header untuk Geser</span>
                 </p>
               </div>
             </div>
@@ -182,15 +281,15 @@ export function PosAssistantWidget() {
                 onClick={handleResetChat}
                 title="Mulai percakapan baru"
                 aria-label="Reset percakapan"
-                className="w-8 h-8 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={handleClose}
                 aria-label="Tutup Asisten Kasir"
-                className="w-8 h-8 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -275,7 +374,7 @@ export function PosAssistantWidget() {
       ) : (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={handleOpen}
           aria-label="Buka Asisten Kasir AI"
           className="group inline-flex items-center gap-2 h-11 pl-3.5 pr-4 rounded-full bg-gradient-to-r from-[#260D4E] to-[#3B1578] hover:from-[#34126B] hover:to-[#4C1D95] text-white border border-[#D8B36A]/55 shadow-[0_12px_30px_-8px_rgba(38,13,78,0.55)] transition-all active:scale-95"
         >
