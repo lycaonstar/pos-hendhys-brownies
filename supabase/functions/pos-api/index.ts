@@ -27,10 +27,9 @@ const ALLOWED_SYNC_KEYS: ReadonlySet<string> = new Set([
 
 const NVIDIA_CHAT_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
 const NVIDIA_FALLBACK_MODELS: readonly string[] = [
-  "qwen/qwen4-35b-a3b",
   "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "nvidia/nemotron-3.5-bolt-e4b",
-  "z-ai/glm-5.3-flash",
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "thinkingmachines/inkling-2-mini",
 ];
 
 const POS_ASSISTANT_SYSTEM_PROMPT = `Kamu adalah "Asisten Kasir" resmi untuk aplikasi POS Hendhy's Brownies.
@@ -82,13 +81,11 @@ function buildOfflinePosAnswer(question: string): string {
       "4. Saat pelanggan pesan di Kasir, pilih tab 'Cafe · Dapur' lalu tekan menu -> Bayar. Stok bahan dapur otomatis terpotong.",
     ].join("\n");
   }
-  if (q.includes("retail") || q.includes("barcode") || q.includes("scan") || q.includes("barang masuk")) {
+  if (q.includes("produk") || q.includes("retail") || q.includes("barcode") || q.includes("scan") || q.includes("barang masuk")) {
     return [
-      "Panduan Barang Masuk Retail & Scan Barcode:",
-      "1. Buka menu 'Produk' (atau tombol 'Stok Masuk' di layar Kasir).",
-      "2. Pada Jalur 1 (Toko Retail), klik '+ Catat Barang Masuk Retail', isi nama, kategori, jumlah (PCS), harga, dan expired.",
-      "3. Cetak label barcode dari tombol 'Daftar & Cetak Barcode' atau menu 'Label'.",
-      "4. Di layar Kasir, pilih tab 'Retail · Scan' lalu scan barcode di kotak 'Siap Scan' -> Bayar -> otomatis tersimpan di Pesanan.",
+      "Panduan Menu Produk (Terbagi 2 Jalur):",
+      "1. Jalur 1 — Toko Retail: Untuk barang display (Brownies, Frozen Food, Es Krim, Minuman, Tepung, Bumbu). Klik '+ Catat Barang Masuk Retail' untuk input stok PCS, lalu cetak barcode & scan di Kasir.",
+      "2. Jalur 2 — Dapur & Menu Cafe: Tahap 1 isi 'Stok Bahan Dapur' (roti, patty, keju, saus, susu, kopi), lalu Tahap 2 atur 'Menu Cafe & Resep' (mis. Burger) agar bahan otomatis terpotong saat terjual di Kasir.",
     ].join("\n");
   }
   if (q.includes("void") || q.includes("batal") || q.includes("pesanan") || q.includes("struk")) {
@@ -626,6 +623,7 @@ Deno.serve(async (req: Request) => {
       reply: result.reply,
       model: result.model,
       source: result.source,
+      keyConfigured: Boolean((Deno.env.get("NVIDIA_API_KEY") ?? "").trim()),
       readOnly: true,
       timestamp: new Date().toISOString(),
     });
