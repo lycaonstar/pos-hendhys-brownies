@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   PackagePlus,
   ScanBarcode,
@@ -41,6 +43,7 @@ import {
 } from '../types/pos';
 import {
   CATEGORIES_STORAGE_KEY,
+  CATEGORY_COLOR_OPTIONS,
   getCategories,
   type CategoryItem,
 } from '../utils/categoryService';
@@ -158,6 +161,15 @@ export default function CashierPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const handledResumeIdRef = useRef<string | null>(null);
+  const categoryBarRef = useRef<HTMLDivElement | null>(null);
+  const catalogScrollRef = useRef<HTMLDivElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const programmaticScrollTimerRef = useRef<number | null>(null);
+  const [catScrollState, setCatScrollState] = useState({
+    canLeft: false,
+    canRight: false,
+  });
   const heldOrdersCount = heldOrders.length;
 
   const todayLabel = useMemo(() => getTodayIndonesian(), []);
@@ -169,16 +181,6 @@ export default function CashierPage() {
     () => products.filter((item) => buildProductAlertItem(item) !== null).length,
     [products],
   );
-
-  const categoryFilters = useMemo(() => {
-    const scopedCategories =
-      catalogMode === 'all'
-        ? categories
-        : categories.filter((cat) =>
-            catalogMode === 'cafe' ? cat.scope === 'cafe' : cat.scope !== 'cafe',
-          );
-    return ['Semua', ...scopedCategories.map((cat) => cat.name)];
-  }, [categories, catalogMode]);
 
   const displayProducts = useMemo(
     () =>
@@ -204,23 +206,13 @@ export default function CashierPage() {
     [displayProducts],
   );
 
-  const handleCatalogModeChange = (nextMode: 'all' | 'retail' | 'cafe') => {
-    setCatalogMode(nextMode);
-    setSelectedCategory('Semua');
-  };
-
   const filteredProducts = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
-    const selectedCatLower = selectedCategory.trim().toLowerCase();
     return displayProducts.filter((product) => {
       if (product.isActive === false) return false;
       const isCafe = isCafeMenuProduct(product);
       if (catalogMode === 'retail' && isCafe) return false;
       if (catalogMode === 'cafe' && !isCafe) return false;
-      const matchesCategory =
-        selectedCategory === 'Semua' ||
-        product.category.trim().toLowerCase() === selectedCatLower;
-      if (!matchesCategory) return false;
       if (!keyword) return true;
       return (
         product.name.toLowerCase().includes(keyword) ||
@@ -228,7 +220,155 @@ export default function CashierPage() {
         product.category.toLowerCase().includes(keyword)
       );
     });
-  }, [displayProducts, catalogMode, searchQuery, selectedCategory]);
+  }, [displayProducts, catalogMode, searchQuery]);
+
+  const groupedSections = useMemo(() => {
+    const categoryMetaByLower = new Map<string, CategoryItem>();
+    for (const cat of categories) {
+      categoryMetaByLower.set(cat.name.trim().toLowerCase(), cat);
+    }
+
+    const bucketMap = new Map<string, { category: string; items: Product[]; dotClass: string }>();
+
+    // Urutkan sesuai urutan resmi kategori
+    for (const cat of categories) {
+      if (catalogMode === 'retail' && cat.scope === 'cafe') continue;
+      if (catalogMode === 'cafe' && cat.scope !== 'cafe') continue;
+      const colorOpt = CATEGORY_COLOR_OPTIONS.find((opt) => opt.key === cat.colorKey);
+      bucketMap.set(cat.name.trim().toLowerCase(), {
+        category: cat.name,
+        items: [],
+        dotClass: colorOpt?.dotClass ?? 'bg-[#6D28D9]',
+      });
+    }
+
+    for (const product of filteredProducts) {
+      const catName = (product.category || 'Lainnya').trim();
+      const lower = catName.toLowerCase();
+      let bucket = bucketMap.get(lower);
+      if (!bucket) {
+        const meta = categoryMetaByLower.get(lower);
+        const colorOpt = meta
+          ? CATEGORY_COLOR_OPTIONS.find((opt) => opt.key === meta.colorKey)
+          : undefined;
+        bucket = {
+          category: meta?.name ?? catName,
+          items: [],
+          dotClass: colorOpt?.dotClass ?? 'bg-[#6D28D9]',
+        };
+        bucketMap.set(lower, bucket);
+      }
+      bucket.items.push(product);
+    }
+
+    return Array.from(bucketMap.values()).filter((section) => section.items.length > 0);
+  }, [categories, catalogMode, filteredProducts]);
+
+  const categoryFilters = useMemo(
+    () => ['Semua', ...groupedSections.map((section) => section.category)],
+    [groupedSections],
+  );
+
+  const updateCategoryBarScrollState = useCallback(() => {
+    const el = categoryBarRef.current;
+    if (!el) return;
+    const canLeft = el.scrollLeft > 4;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCatScrollState((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight
+        ? prev
+        : { canLeft, canRight },
+    );
+  }, []);
+
+  useEffect(() => {
+    updateCategoryBarScrollState();
+    window.addEventListener('resize', updateCategoryBarScrollState);
+    return () => window.removeEventListener('resize', updateCategoryBarScrollState);
+  }, [categoryFilters, updateCategoryBarScrollState]);
+
+  useEffect(() => {
+    return () => {
+      if (programmaticScrollTimerRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleScrollCategoryBar = (direction: 'left' | 'right') => {
+    const el = categoryBarRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction === 'left' ? -240 : 240,
+      behavior: 'smooth',
+    });
+  };
+
+  const handleCatalogModeChange = (nextMode: 'all' | 'retail' | 'cafe') => {
+    setCatalogMode(nextMode);
+    setSelectedCategory('Semua');
+    catalogScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectCategoryJump = (category: string) => {
+    setSelectedCategory(category);
+
+    if (programmaticScrollTimerRef.current !== null) {
+      window.clearTimeout(programmaticScrollTimerRef.current);
+    }
+    programmaticScrollTimerRef.current = window.setTimeout(() => {
+      programmaticScrollTimerRef.current = null;
+    }, 600);
+
+    const container = catalogScrollRef.current;
+    if (!container) return;
+
+    if (category === 'Semua') {
+      container.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const targetEl = sectionRefs.current[category];
+    if (!targetEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - 4;
+    container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+  };
+
+  const handleCatalogScroll = () => {
+    if (programmaticScrollTimerRef.current !== null) return;
+    const container = catalogScrollRef.current;
+    if (!container || groupedSections.length === 0) return;
+
+    if (container.scrollTop <= 18) {
+      if (selectedCategory !== 'Semua') setSelectedCategory('Semua');
+      return;
+    }
+
+    const containerTop = container.getBoundingClientRect().top;
+    let activeCat = groupedSections[0].category;
+    for (const section of groupedSections) {
+      const el = sectionRefs.current[section.category];
+      if (!el) continue;
+      const offsetFromTop = el.getBoundingClientRect().top - containerTop;
+      if (offsetFromTop <= 56) {
+        activeCat = section.category;
+      } else {
+        break;
+      }
+    }
+
+    if (activeCat !== selectedCategory) {
+      setSelectedCategory(activeCat);
+      pillRefs.current[activeCat]?.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
+    }
+  };
 
   const cartQtyMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -998,45 +1138,111 @@ export default function CashierPage() {
           </div>
         </div>
 
-        {/* Filter Kategori */}
-        <div className="px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-          {categoryFilters.map((category) => {
-            const active = selectedCategory === category;
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setSelectedCategory(category)}
-                className={`px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 shrink-0 ${
-                  active
-                    ? 'bg-[#6D28D9] text-white shadow-sm'
-                    : 'bg-white text-[#6B6080] border border-[#E9E4F5] hover:border-[#6D28D9]/40 hover:text-[#5B21B6]'
-                }`}
-              >
-                {category}
-              </button>
-            );
-          })}
+        {/* Navigasi Cepat Kategori (Tombol < > Tanpa Batang Scroll) */}
+        <div className="px-4 sm:px-6 pb-3 flex items-center gap-1.5 shrink-0">
+          {catScrollState.canLeft && (
+            <button
+              type="button"
+              onClick={() => handleScrollCategoryBar('left')}
+              aria-label="Geser kategori ke kiri"
+              className="w-8 h-8 rounded-full bg-white border border-[#E9E4F5] hover:border-[#6D28D9]/50 hover:bg-[#F3E8FF]/60 text-[#5B21B6] flex items-center justify-center shadow-xs transition-all shrink-0 active:scale-95"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
+
+          <div
+            ref={categoryBarRef}
+            onScroll={updateCategoryBarScrollState}
+            className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth py-0.5"
+          >
+            {categoryFilters.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  ref={(el) => {
+                    pillRefs.current[category] = el;
+                  }}
+                  type="button"
+                  onClick={() => handleSelectCategoryJump(category)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all duration-150 shrink-0 ${
+                    active
+                      ? 'bg-[#6D28D9] text-white shadow-sm ring-1 ring-[#D8B36A]/45'
+                      : 'bg-white text-[#6B6080] border border-[#E9E4F5] hover:border-[#6D28D9]/40 hover:text-[#5B21B6]'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+
+          {catScrollState.canRight && (
+            <button
+              type="button"
+              onClick={() => handleScrollCategoryBar('right')}
+              aria-label="Geser kategori ke kanan"
+              className="w-8 h-8 rounded-full bg-white border border-[#E9E4F5] hover:border-[#6D28D9]/50 hover:bg-[#F3E8FF]/60 text-[#5B21B6] flex items-center justify-center shadow-xs transition-all shrink-0 active:scale-95"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {/* Grid Produk */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-6">
-          {filteredProducts.length === 0 ? (
+        {/* Katalog Produk Berseksi Pembatas Kategori Mewah */}
+        <div
+          ref={catalogScrollRef}
+          onScroll={handleCatalogScroll}
+          className="flex-1 overflow-y-auto px-4 sm:px-6 pb-8 scroll-smooth"
+        >
+          {groupedSections.length === 0 ? (
             <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center bg-white/60 rounded-2xl border border-dashed border-[#E9E4F5] p-8">
               <p className="text-sm font-semibold text-[#1F1633]">Produk tidak ditemukan</p>
               <p className="text-xs text-[#6B6080] mt-1">
-                Coba kata kunci lain atau pilih kategori &ldquo;Semua&rdquo;.
+                Coba kata kunci lain atau pilih mode &ldquo;Semua&rdquo;.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  cartQty={cartQtyMap.get(product.id) ?? 0}
-                  onAdd={handleAddToCart}
-                />
+            <div className="space-y-7">
+              {groupedSections.map((section) => (
+                <section
+                  key={section.category}
+                  ref={(el) => {
+                    sectionRefs.current[section.category] = el as HTMLDivElement | null;
+                  }}
+                  aria-label={`Kategori ${section.category}`}
+                  className="scroll-mt-2"
+                >
+                  {/* Pembatas Kategori Mewah Membentang Sampai Ujung */}
+                  <div className="flex items-center gap-3 mb-3.5">
+                    <div className="inline-flex items-center gap-2 shrink-0">
+                      <span className={`w-2 h-2 rounded-full ${section.dotClass}`} />
+                      <h2 className="text-sm font-bold text-[#260D4E] tracking-tight">
+                        {section.category}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#E9E4F5] text-[10.5px] font-semibold text-[#6B6080] tabular-nums">
+                        {section.items.length}
+                      </span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="flex-1 h-px bg-gradient-to-r from-[#D8B36A]/75 via-[#E9E4F5] to-transparent"
+                    />
+                  </div>
+
+                  {/* Grid Kartu Produk Kategori Ini */}
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {section.items.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        cartQty={cartQtyMap.get(product.id) ?? 0}
+                        onAdd={handleAddToCart}
+                      />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           )}
