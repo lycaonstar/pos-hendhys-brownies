@@ -14,7 +14,7 @@ export type IngredientGroup =
   | 'Bahan Minuman'
   | 'Kemasan / Lainnya';
 
-export type IngredientMutationType = 'in' | 'usage' | 'waste';
+export type IngredientMutationType = 'in' | 'usage' | 'waste' | 'opname';
 
 export interface Ingredient {
   id: string;
@@ -563,6 +563,103 @@ export function updateIngredientInfo(
   return {
     ingredient: updatedIngredient,
     ingredients: savedIngredients,
+  };
+}
+
+export interface IngredientOpnameEntry {
+  ingredientId: string;
+  actualStock: number;
+  itemNote?: string;
+}
+
+export interface IngredientOpnameResult {
+  ingredients: Ingredient[];
+  mutations: IngredientMutation[];
+  adjustedCount: number;
+  totalDiffValue: number;
+}
+
+export function recordIngredientOpname(
+  entries: IngredientOpnameEntry[],
+  actorName: string,
+  generalNote?: string,
+): IngredientOpnameResult {
+  const items = getIngredients();
+  const entryMap = new Map<string, IngredientOpnameEntry>();
+  for (const entry of entries) {
+    if (!entry.ingredientId) continue;
+    const cleanActual = Math.max(0, Math.round(Number(entry.actualStock) * 100) / 100);
+    if (!Number.isFinite(cleanActual)) continue;
+    entryMap.set(entry.ingredientId, { ...entry, actualStock: cleanActual });
+  }
+
+  const nowIso = new Date().toISOString();
+  const newMutations: IngredientMutation[] = [];
+  let totalDiffValue = 0;
+
+  const nextItems = items.map((item) => {
+    const entry = entryMap.get(item.id);
+    if (!entry) return item;
+
+    const systemStock = Math.round(Math.max(0, item.stock) * 100) / 100;
+    const diff = Math.round((entry.actualStock - systemStock) * 100) / 100;
+    if (diff === 0) return item;
+
+    const unitCost = item.unitCost ?? 0;
+    const diffValue = Math.round(diff * unitCost);
+    totalDiffValue += diffValue;
+
+    const noteParts = [
+      `Stok Opname (Sistem ${systemStock} -> Fisik ${entry.actualStock} ${item.unit})`,
+      entry.itemNote?.trim() || '',
+      generalNote?.trim() || '',
+    ].filter(Boolean);
+
+    newMutations.push({
+      id: `ing-mut-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ingredientId: item.id,
+      ingredientName: item.name,
+      unit: item.unit,
+      type: 'opname',
+      qtyChange: diff,
+      stockAfter: entry.actualStock,
+      ...(unitCost > 0
+        ? {
+            unitCost,
+            totalCost: Math.round(Math.abs(diff) * unitCost),
+          }
+        : {}),
+      reason: 'Stok Opname (SO)',
+      note: noteParts.join(' • '),
+      actorName: actorName.trim() || 'Kasir',
+      createdAt: nowIso,
+    });
+
+    return {
+      ...item,
+      stock: entry.actualStock,
+      updatedAt: nowIso,
+    };
+  });
+
+  if (newMutations.length > 0) {
+    saveIngredients(nextItems);
+    const existingMutations = getIngredientMutations();
+    try {
+      window.localStorage.setItem(
+        INGREDIENT_MUTATIONS_STORAGE_KEY,
+        JSON.stringify([...newMutations, ...existingMutations]),
+      );
+    } catch {
+      // Abaikan error localStorage
+    }
+  }
+
+  return {
+    ingredients: nextItems,
+    mutations: newMutations,
+    adjustedCount: newMutations.length,
+    totalDiffValue,
   };
 }
 

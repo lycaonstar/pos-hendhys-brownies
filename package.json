@@ -1,7 +1,7 @@
 {
   "name": "pos-hendhys-brownies",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Sistem Kasir & Manajemen Toko Hendhy's Brownies",
   "author": "KevinAlKautsar",
   "type": "module",

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ProductPlaceholder } from '../components/pos/ProductPlaceholder';
 import { StockInModal } from '../components/stock/StockInModal';
+import { StockOpnameModal } from '../components/stock/StockOpnameModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Product } from '../types/pos';
@@ -108,6 +109,7 @@ export default function StockPage() {
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [isStockInOpen, setIsStockInOpen] = useState(false);
+  const [isOpnameOpen, setIsOpnameOpen] = useState(false);
   const [stockInProductId, setStockInProductId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -259,31 +261,23 @@ export default function StockPage() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-          {isSupervisor ? (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  showToast('Fitur Stok Opname akan dilengkapi di tahap Supervisor.', 'info')
-                }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#E9E4F5] hover:border-[#6D28D9]/40 text-xs sm:text-sm font-semibold text-[#1F1633] transition-colors shadow-sm"
-              >
-                <ClipboardList className="w-4 h-4 text-[#6D28D9]" />
-                <span>Stok Opname</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenStockIn(null)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Catat Stok Masuk</span>
-              </button>
-            </>
-          ) : (
-            <span className="inline-flex items-center bg-[#F3E8FF] text-[#6D28D9] text-xs font-semibold px-3 py-1.5 rounded-full">
-              Mode Lihat Saja
-            </span>
+          <button
+            type="button"
+            onClick={() => setIsOpnameOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#260D4E] hover:bg-[#36156E] border border-[#D8B36A]/50 text-[#F4D996] text-xs sm:text-sm font-semibold transition-colors shadow-sm"
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Stok Opname (SO)</span>
+          </button>
+          {isSupervisor && (
+            <button
+              type="button"
+              onClick={() => handleOpenStockIn(null)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Catat Stok Masuk</span>
+            </button>
           )}
         </div>
       </header>
@@ -713,6 +707,19 @@ export default function StockPage() {
           </div>
         )}
       </div>
+
+      <StockOpnameModal
+        open={isOpnameOpen}
+        retailProducts={retailProducts}
+        actorName={user?.displayLabel ?? user?.name ?? 'Kasir'}
+        onClose={() => setIsOpnameOpen(false)}
+        onSaved={(summaryMessage) => {
+          setProducts(getProducts());
+          setMutations(getStockMutations());
+          setIsOpnameOpen(false);
+          showToast(summaryMessage, 'success');
+        }}
+      />
 
       {isSupervisor && (
         <StockInModal

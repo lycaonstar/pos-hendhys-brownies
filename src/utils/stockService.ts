@@ -669,6 +669,88 @@ export function deductStockForSale(
   return nextProducts;
 }
 
+export interface StockOpnameEntry {
+  productId: string;
+  actualStock: number;
+  itemNote?: string;
+}
+
+export interface StockOpnameResult {
+  products: Product[];
+  mutations: StockMutation[];
+  adjustedCount: number;
+  totalDiffValue: number;
+}
+
+export function recordStockOpname(
+  entries: StockOpnameEntry[],
+  actorName: string,
+  generalNote?: string,
+): StockOpnameResult {
+  const products = getProducts();
+  const entryMap = new Map<string, StockOpnameEntry>();
+  for (const entry of entries) {
+    if (!entry.productId) continue;
+    const cleanActual = Math.max(0, Math.round(Number(entry.actualStock) * 100) / 100);
+    if (!Number.isFinite(cleanActual)) continue;
+    entryMap.set(entry.productId, { ...entry, actualStock: cleanActual });
+  }
+
+  const nowIso = new Date().toISOString();
+  const newMutations: StockMutation[] = [];
+  let totalDiffValue = 0;
+
+  const nextProducts = products.map((product) => {
+    const entry = entryMap.get(product.id);
+    if (!entry) return product;
+
+    const systemStock = Math.round(Math.max(0, product.stock) * 100) / 100;
+    const diff = Math.round((entry.actualStock - systemStock) * 100) / 100;
+    if (diff === 0) return product;
+
+    const unitCost = product.costPrice ?? 0;
+    totalDiffValue += Math.round(diff * unitCost);
+
+    const noteParts = [
+      `Stok Opname (Sistem ${systemStock} -> Fisik ${entry.actualStock})`,
+      entry.itemNote?.trim() || '',
+      generalNote?.trim() || '',
+    ].filter(Boolean);
+
+    newMutations.push({
+      id: generateMutationId(),
+      productId: product.id,
+      productName: product.name,
+      unit: product.unit || 'pcs',
+      type: 'opname',
+      qtyChange: diff,
+      stockAfter: entry.actualStock,
+      ...(unitCost > 0 ? { costPrice: unitCost } : {}),
+      note: noteParts.join(' • '),
+      actorName: actorName.trim() || 'Kasir',
+      createdAt: nowIso,
+    });
+
+    return {
+      ...product,
+      stock: entry.actualStock,
+    };
+  });
+
+  if (newMutations.length > 0) {
+    saveProducts(nextProducts);
+    const existingMutations = getStockMutations();
+    saveStockMutations([...newMutations, ...existingMutations]);
+  }
+
+  return {
+    products: nextProducts,
+    mutations: newMutations,
+    adjustedCount: newMutations.length,
+    totalDiffValue,
+  };
+}
+
 export function restoreStockForVoid(
   items: StockItemInput[],
   orderLabel: string,
