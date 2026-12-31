@@ -14,6 +14,7 @@ import {
 import { ReceiptModal } from '../components/pos/ReceiptModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
 import {
   COMPLETED_ORDERS_STORAGE_KEY,
@@ -271,6 +272,7 @@ function toReceiptOrder(order: NormalizedOrder): CompletedOrder {
 
 export default function OrdersPage() {
   const { user } = useAuth();
+  const { settings } = useSettings();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -380,8 +382,10 @@ export default function OrdersPage() {
     setReprintOrder(toReceiptOrder(order));
   };
 
+  const canSkipVoidApproval = isSupervisor || !settings.requireSupervisorPinForVoid;
+
   const handleRequestVoid = (order: NormalizedOrder) => {
-    const existingPending = !isSupervisor && order.id ? getPendingVoidRequest(order.id) : null;
+    const existingPending = !canSkipVoidApproval && order.id ? getPendingVoidRequest(order.id) : null;
     setVoidExistingRequestId(existingPending?.id ?? null);
     setVoidTarget(order);
   };
@@ -391,7 +395,7 @@ export default function OrdersPage() {
 
     const targetLabel = getOrderDisplayLabel(voidTarget.invoice);
 
-    if (isSupervisor) {
+    if (canSkipVoidApproval) {
       const voidedAt = new Date().toISOString();
       const existingCompleted = safeReadArray<CompletedOrder>(COMPLETED_ORDERS_STORAGE_KEY);
       const targetOrder = existingCompleted.find((entry) =>
@@ -694,7 +698,7 @@ export default function OrdersPage() {
         existingRequestId={voidExistingRequestId}
         subtitle={
           voidTarget
-            ? isSupervisor
+            ? canSkipVoidApproval
               ? `Transaksi ${getOrderDisplayLabel(voidTarget.invoice)} sudah lunas (${formatRupiah(voidTarget.total)}). Pilih alasan untuk melakukan void.`
               : `Ajukan permintaan void untuk ${getOrderDisplayLabel(voidTarget.invoice)} (${formatRupiah(voidTarget.total)}). Transaksi akan di-void setelah disetujui Supervisor.`
             : ''
@@ -702,8 +706,8 @@ export default function OrdersPage() {
         helperPill="Draft & pesanan ditahan tidak butuh persetujuan"
         requireReason
         reasonOptions={VOID_REASON_OPTIONS}
-        skipPin={isSupervisor}
-        confirmLabel={isSupervisor ? 'Konfirmasi Void' : 'Kirim Permintaan Void'}
+        skipPin={canSkipVoidApproval}
+        confirmLabel={canSkipVoidApproval ? 'Konfirmasi Void' : 'Kirim Permintaan Void'}
         onConfirm={handleConfirmVoid}
         onCancel={() => {
           setVoidTarget(null);

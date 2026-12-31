@@ -108,6 +108,7 @@ export interface CompletedOrder {
   items: HeldOrderItem[];
   subtotal: number;
   discount: number;
+  serviceCharge?: number;
   tax: number;
   total: number;
   paidAmount?: number;
@@ -132,6 +133,7 @@ export interface HeldOrder {
   items: HeldOrderItem[];
   subtotal: number;
   discount: number;
+  serviceCharge?: number;
   tax: number;
   total: number;
   note: string;

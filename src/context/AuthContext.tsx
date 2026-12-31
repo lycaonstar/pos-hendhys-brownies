@@ -15,6 +15,7 @@ import type {
   LoginPinRequest,
   LoginPinResult,
 } from '../types/auth';
+import { useSettings } from './SettingsContext';
 import { useToast } from './ToastContext';
 
 const SESSION_STORAGE_KEY = 'hendhys_pos_auth_session';
@@ -75,11 +76,15 @@ function clearSessionStorage(): void {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast();
+  const { settings } = useSettings();
+  const autoLockMinutes = Math.max(1, settings.supervisorAutoLockMinutes || 5);
+  const autoLockMs = autoLockMinutes * 60 * 1000;
+
   const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
   const [supervisorIdleRemainingSec, setSupervisorIdleRemainingSec] = useState<number | null>(() => {
     const initial = readStoredSession();
     return initial?.user.role === 'supervisor'
-      ? Math.ceil(SUPERVISOR_AUTOLOCK_MS / 1000)
+      ? Math.ceil(autoLockMs / 1000)
       : null;
   });
 
@@ -108,14 +113,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(result.session);
       setSupervisorIdleRemainingSec(
         result.session.user.role === 'supervisor'
-          ? Math.ceil(SUPERVISOR_AUTOLOCK_MS / 1000)
+          ? Math.ceil(autoLockMs / 1000)
           : null,
       );
     }
     return result;
-  }, []);
+  }, [autoLockMs]);
 
-  // Auto-lock otomatis khusus role supervisor setelah 5 menit tanpa aktivitas
+  // Auto-lock otomatis khusus role supervisor sesuai pengaturan tanpa aktivitas
   useEffect(() => {
     if (session?.user.role !== 'supervisor') {
       setSupervisorIdleRemainingSec(null);
@@ -155,9 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const intervalId = window.setInterval(() => {
       const elapsed = Date.now() - lastActivityRef.current;
-      const remainingMs = SUPERVISOR_AUTOLOCK_MS - elapsed;
+      const remainingMs = autoLockMs - elapsed;
       if (remainingMs <= 0) {
-        logout('Sesi Supervisor dikunci otomatis setelah 5 menit tanpa aktivitas.');
+        logout(`Sesi Supervisor dikunci otomatis setelah ${autoLockMinutes} menit tanpa aktivitas.`);
       } else {
         setSupervisorIdleRemainingSec(Math.ceil(remainingMs / 1000));
       }
@@ -169,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       window.clearInterval(intervalId);
     };
-  }, [session?.user.role, logout]);
+  }, [session?.user.role, logout, autoLockMs, autoLockMinutes]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

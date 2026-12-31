@@ -16,11 +16,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { DatabaseCloudPanel } from '../components/settings/DatabaseCloudPanel';
-import {
-  STORE_INSTAGRAM,
-  STORE_NAME,
-  STORE_PHONE,
-} from '../config/storeConfig';
+import { NotificationsSecurityPanel } from '../components/settings/NotificationsSecurityPanel';
+import { PaymentMethodsPanel } from '../components/settings/PaymentMethodsPanel';
+import { StoreProfilePanel } from '../components/settings/StoreProfilePanel';
+import { TaxFeesPanel } from '../components/settings/TaxFeesPanel';
+import { ToggleSwitch } from '../components/settings/ToggleSwitch';
+import { UsersPinPanel } from '../components/settings/UsersPinPanel';
+import { STORE_INSTAGRAM } from '../config/storeConfig';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
 import type { PaperWidthMm, StoreSettings } from '../types/settings';
@@ -47,20 +49,14 @@ const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   {
     id: 'profil',
     label: 'Profil Toko',
-    description: 'Kelola nama toko, logo, alamat utama, kontak, dan jam operasional cabang.',
+    description: 'Kelola nama toko, alamat utama, nomor telepon, dan footer struk.',
     icon: Store,
   },
   {
     id: 'pajak',
     label: 'Pajak & Biaya',
-    description: 'Atur skema PPN, biaya layanan, serta pembulatan nominal transaksi.',
+    description: 'Atur skema PPN dan biaya layanan/tambahan transaksi.',
     icon: Percent,
-  },
-  {
-    id: 'printer',
-    label: 'Printer & Struk',
-    description: 'Konfigurasi ukuran kertas thermal, tampilan struk, pajak, QRIS, dan scanner.',
-    icon: Printer,
   },
   {
     id: 'pembayaran',
@@ -75,16 +71,22 @@ const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
     icon: Users,
   },
   {
+    id: 'notifikasi',
+    label: 'Notifikasi & Keamanan',
+    description: 'Atur peringatan stok tipis, kedaluwarsa, dan syarat persetujuan supervisor.',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'printer',
+    label: 'Printer & Struk',
+    description: 'Konfigurasi ukuran kertas thermal, tampilan struk, pajak, QRIS, dan scanner.',
+    icon: Printer,
+  },
+  {
     id: 'database',
     label: 'Database & Cloud',
     description: 'Sinkronisasi PostgreSQL 24 jam, kapasitas data, backup Excel/JSON, dan arsip pintar anti-penuh.',
     icon: Database,
-  },
-  {
-    id: 'notifikasi',
-    label: 'Notifikasi & Keamanan',
-    description: 'Atur peringatan stok tipis, produk mendekati kedaluwarsa, dan kunci layar otomatis.',
-    icon: ShieldCheck,
   },
 ];
 
@@ -97,35 +99,6 @@ const SAMPLE_ITEMS = [
 ] as const;
 const SAMPLE_SUBTOTAL = 135_000;
 
-interface ToggleSwitchProps {
-  id: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  ariaLabel: string;
-}
-
-function ToggleSwitch({ id, checked, onChange, ariaLabel }: ToggleSwitchProps) {
-  return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#6D28D9]/25 ${
-        checked ? 'bg-[#6D28D9]' : 'bg-[#D8D1EA]'
-      }`}
-    >
-      <span
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-150 ${
-          checked ? 'translate-x-5' : 'translate-x-0'
-        }`}
-      />
-    </button>
-  );
-}
-
 interface ReceiptPreviewContentProps {
   draft: StoreSettings;
   isPrint?: boolean;
@@ -135,8 +108,14 @@ function ReceiptPreviewContent({ draft, isPrint = false }: ReceiptPreviewContent
   const safeTaxRate = Number.isFinite(draft.taxRate)
     ? Math.min(100, Math.max(0, draft.taxRate))
     : 0;
+  const safeServiceRate = Number.isFinite(draft.serviceChargeRate)
+    ? Math.min(100, Math.max(0, draft.serviceChargeRate))
+    : 0;
+  const serviceAmount = draft.serviceChargeEnabled
+    ? Math.round((SAMPLE_SUBTOTAL * safeServiceRate) / 100)
+    : 0;
   const taxAmount = draft.taxEnabled ? Math.round((SAMPLE_SUBTOTAL * safeTaxRate) / 100) : 0;
-  const totalAmount = SAMPLE_SUBTOTAL + taxAmount;
+  const totalAmount = SAMPLE_SUBTOTAL + serviceAmount + taxAmount;
   const mutedTextClass = isPrint ? 'text-black' : 'text-[#6B6080]';
   const dividerClass = isPrint
     ? 'border-t border-dashed border-black my-2'
@@ -162,13 +141,17 @@ function ReceiptPreviewContent({ draft, isPrint = false }: ReceiptPreviewContent
             H
           </div>
         )}
-        <p className="font-bold text-[12px] tracking-wide">{STORE_NAME}</p>
+        <p className="font-bold text-[12px] tracking-wide">
+          {draft.storeName.trim() || "HENDHY'S BROWNIES"}
+        </p>
         {draft.storeAddress.trim() && (
           <p className={`text-[10.5px] break-words ${mutedTextClass}`}>
             {draft.storeAddress.trim()}
           </p>
         )}
-        <p className={`text-[10.5px] ${mutedTextClass}`}>{STORE_PHONE}</p>
+        {draft.storePhone.trim() && (
+          <p className={`text-[10.5px] ${mutedTextClass}`}>{draft.storePhone.trim()}</p>
+        )}
       </div>
 
       <div className={dividerClass} />
@@ -202,6 +185,12 @@ function ReceiptPreviewContent({ draft, isPrint = false }: ReceiptPreviewContent
           <span>Subtotal</span>
           <span>{formatRupiahNumber(SAMPLE_SUBTOTAL)}</span>
         </div>
+        {draft.serviceChargeEnabled && serviceAmount > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <span>Biaya Layanan {safeServiceRate}%</span>
+            <span>{formatRupiahNumber(serviceAmount)}</span>
+          </div>
+        )}
         {draft.taxEnabled && (
           <div className="flex items-center justify-between gap-2">
             <span>PPN {safeTaxRate}%</span>
@@ -242,7 +231,7 @@ function resolveTabParam(param: string | null): SettingsTabId {
   if (param && VALID_SETTINGS_TABS.has(param as SettingsTabId)) {
     return param as SettingsTabId;
   }
-  return 'printer';
+  return 'profil';
 }
 
 export default function SettingsPage() {
@@ -266,9 +255,6 @@ export default function SettingsPage() {
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
-
-  const activeNavItem =
-    SETTINGS_NAV_ITEMS.find((item) => item.id === activeTab) ?? SETTINGS_NAV_ITEMS[2];
 
   const handlePaperWidthChange = (width: PaperWidthMm) => {
     setDraft((prev) => ({ ...prev, paperWidthMm: width }));
@@ -377,7 +363,17 @@ export default function SettingsPage() {
             })}
           </nav>
 
-          {activeTab === 'printer' ? (
+          {activeTab === 'profil' ? (
+            <StoreProfilePanel />
+          ) : activeTab === 'pajak' ? (
+            <TaxFeesPanel />
+          ) : activeTab === 'pembayaran' ? (
+            <PaymentMethodsPanel />
+          ) : activeTab === 'pengguna' ? (
+            <UsersPinPanel />
+          ) : activeTab === 'notifikasi' ? (
+            <NotificationsSecurityPanel />
+          ) : activeTab === 'printer' ? (
             <>
               {/* Kolom 2: Form Pengaturan Printer & Struk */}
               <div className="lg:col-span-5 space-y-5">
@@ -717,22 +713,8 @@ export default function SettingsPage() {
                 </div>
               </aside>
             </>
-          ) : activeTab === 'database' ? (
-            <DatabaseCloudPanel />
           ) : (
-            /* Placeholder untuk tab lain */
-            <section className="lg:col-span-9 bg-white rounded-2xl border border-[#E9E4F5] p-8 sm:p-10 shadow-sm flex flex-col items-center justify-center text-center min-h-[280px]">
-              <div className="w-12 h-12 rounded-2xl bg-[#F3E8FF] text-[#6D28D9] flex items-center justify-center mb-3">
-                <activeNavItem.icon className="w-6 h-6" />
-              </div>
-              <h2 className="text-lg font-bold text-[#1F1633]">{activeNavItem.label}</h2>
-              <p className="mt-1.5 text-sm text-[#6B6080] max-w-md leading-relaxed">
-                {activeNavItem.description}
-              </p>
-              <span className="mt-4 px-3 py-1 rounded-full bg-[#F3E8FF] text-[#6D28D9] text-xs font-semibold">
-                Segera hadir di pembaruan berikutnya
-              </span>
-            </section>
+            <DatabaseCloudPanel />
           )}
         </div>
       </div>

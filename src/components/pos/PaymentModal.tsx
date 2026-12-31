@@ -29,6 +29,7 @@ interface PaymentModalProps {
   totalQty: number;
   subtotal: number;
   discount: number;
+  serviceCharge?: number;
   tax: number;
   totalAmount: number;
   onClose: () => void;
@@ -104,13 +105,27 @@ export function PaymentModal({
   totalQty,
   subtotal,
   discount,
+  serviceCharge = 0,
   tax,
   totalAmount,
   onClose,
   onCompletePayment,
 }: PaymentModalProps) {
   const { settings } = useSettings();
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('Tunai');
+
+  const availableOptions = useMemo(() => {
+    const pm = settings.paymentMethods;
+    const filtered = PAYMENT_OPTIONS.filter((opt) => {
+      if (opt.value === 'Tunai') return pm.cash.enabled;
+      if (opt.value === 'QRIS') return pm.qris.enabled;
+      return pm.card.enabled;
+    });
+    return filtered.length > 0 ? filtered : [PAYMENT_OPTIONS[0]];
+  }, [settings.paymentMethods]);
+
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(
+    () => availableOptions[0]?.value ?? 'Tunai',
+  );
   const [paidAmount, setPaidAmount] = useState<number>(0);
   const [referenceNo, setReferenceNo] = useState<string>('');
 
@@ -119,10 +134,10 @@ export function PaymentModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setSelectedMethod('Tunai');
+    setSelectedMethod(availableOptions[0]?.value ?? 'Tunai');
     setPaidAmount(0);
     setReferenceNo('');
-  }, [isOpen]);
+  }, [isOpen, availableOptions]);
 
   const appendDigits = useCallback((digits: string) => {
     setPaidAmount((prev) => {
@@ -216,7 +231,7 @@ export function PaymentModal({
   if (!isOpen) return null;
 
   const activeOption =
-    PAYMENT_OPTIONS.find((opt) => opt.value === selectedMethod) ?? PAYMENT_OPTIONS[0];
+    availableOptions.find((opt) => opt.value === selectedMethod) ?? availableOptions[0];
   const changeAmount = paidAmount - totalAmount;
   const shortageAmount = totalAmount - paidAmount;
   const hasQrisImage = settings.qrisImageUrl.trim().length > 0;
@@ -266,6 +281,14 @@ export function PaymentModal({
                   {discount > 0 ? `-${formatRupiah(discount)}` : formatRupiah(0)}
                 </span>
               </div>
+              {settings.serviceChargeEnabled && serviceCharge > 0 && (
+                <div className="flex items-center justify-between text-[#6B6080]">
+                  <span>Biaya Layanan ({settings.serviceChargeRate}%)</span>
+                  <span className="font-semibold text-[#1F1633] tabular-nums">
+                    {formatRupiah(serviceCharge)}
+                  </span>
+                </div>
+              )}
               {settings.taxEnabled && (
                 <div className="flex items-center justify-between text-[#6B6080]">
                   <span>PPN ({taxPercentLabel}%)</span>
@@ -282,7 +305,7 @@ export function PaymentModal({
               Metode Pembayaran
             </p>
             <div role="radiogroup" aria-label="Pilih metode pembayaran" className="space-y-2">
-              {PAYMENT_OPTIONS.map((option) => {
+              {availableOptions.map((option) => {
                 const Icon = option.icon;
                 const active = selectedMethod === option.value;
                 return (
@@ -460,18 +483,27 @@ export function PaymentModal({
 
                 <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E9E4F5] bg-[#F8F7FC]/60 p-6 min-h-[240px] text-center">
                   {hasQrisImage ? (
-                    <img
-                      src={settings.qrisImageUrl}
-                      alt="QRIS Statis Toko"
-                      className="max-w-[220px] max-h-[220px] w-full h-auto object-contain rounded-xl bg-white p-2 border border-[#E9E4F5] shadow-sm"
-                    />
+                    <div className="flex flex-col items-center gap-2">
+                      <img
+                        src={settings.qrisImageUrl}
+                        alt="QRIS Statis Toko"
+                        className="max-w-[220px] max-h-[220px] w-full h-auto object-contain rounded-xl bg-white p-2 border border-[#E9E4F5] shadow-sm"
+                      />
+                      {settings.paymentMethods.qris.merchantName.trim() && (
+                        <p className="text-xs font-bold text-[#1F1633]">
+                          {settings.paymentMethods.qris.merchantName.trim()}
+                        </p>
+                      )}
+                    </div>
                   ) : (
                     <div className="flex flex-col items-center gap-3 max-w-[240px]">
                       <div className="w-16 h-16 rounded-2xl bg-[#F3E8FF] text-[#6D28D9] flex items-center justify-center">
                         <QrCode className="w-9 h-9" strokeWidth={1.75} />
                       </div>
                       <p className="text-xs font-semibold text-[#6B6080] leading-relaxed">
-                        QRIS Statis Toko — atur gambar di Pengaturan
+                        {settings.paymentMethods.qris.merchantName.trim() ||
+                          'QRIS Statis Toko'}{' '}
+                        — atur gambar di Pengaturan
                       </p>
                     </div>
                   )}
@@ -480,8 +512,8 @@ export function PaymentModal({
                 <div className="flex items-start gap-2 rounded-xl bg-[#F3E8FF]/60 border border-[#E9E4F5] px-3.5 py-2.5 text-xs text-[#5B21B6]">
                   <Info className="w-4 h-4 shrink-0 mt-0.5" />
                   <p className="leading-relaxed font-medium">
-                    Pastikan pembayaran dari pelanggan sudah masuk sebelum menyelesaikan
-                    transaksi.
+                    {settings.paymentMethods.qris.note.trim() ||
+                      'Pastikan pembayaran dari pelanggan sudah masuk sebelum menyelesaikan transaksi.'}
                   </p>
                 </div>
               </div>
@@ -506,10 +538,18 @@ export function PaymentModal({
                   </div>
                   <p className="text-xs font-semibold text-[#6B6080]">
                     Nominal untuk digesek / tap pada mesin EDC
+                    {settings.paymentMethods.card.bankInfo.trim()
+                      ? ` (${settings.paymentMethods.card.bankInfo.trim()})`
+                      : ''}
                   </p>
                   <p className="text-[28px] leading-tight font-extrabold text-[#2E1065] tabular-nums">
                     {formatRupiah(totalAmount)}
                   </p>
+                  {settings.paymentMethods.card.note.trim() && (
+                    <p className="text-[11px] text-[#6B6080]">
+                      {settings.paymentMethods.card.note.trim()}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

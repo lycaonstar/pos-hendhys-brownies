@@ -21,7 +21,6 @@ const StockPage = lazy(() => import('./pages/StockPage'));
 const LabelsPage = lazy(() => import('./pages/LabelsPage'));
 const CashierProductsPage = lazy(() => import('./pages/CashierProductsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
 
 function PageLoader() {
   return (
@@ -197,14 +196,6 @@ export default function App() {
                           <RequireCashierOnly>
                             <OpenShiftPage />
                           </RequireCashierOnly>
-                        }
-                      />
-                      <Route
-                        path="/laporan"
-                        element={
-                          <RequireSupervisor>
-                            <PlaceholderPage pageKey="laporan" />
-                          </RequireSupervisor>
                         }
                       />
                     </Route>

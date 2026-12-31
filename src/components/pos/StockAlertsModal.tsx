@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { useSettings } from '../../context/SettingsContext';
 import { CATEGORY_TAG_STYLES, type Product } from '../../types/pos';
 import {
   EXPIRY_WARNING_DAYS,
@@ -82,6 +83,7 @@ export function StockAlertsModal({
   onSelectProduct,
 }: StockAlertsModalProps) {
   const navigate = useNavigate();
+  const { settings } = useSettings();
   const [activeTab, setActiveTab] = useState<AlertTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -112,15 +114,59 @@ export function StockAlertsModal({
   const allAlerts = useMemo(() => {
     const items: ProductAlertItem[] = [];
     for (const product of products) {
-      const alert = buildProductAlertItem(product);
-      if (alert) items.push(alert);
+      if (isCafeMenuProduct(product)) continue;
+      const isOutOfStock = settings.lowStockAlertEnabled && product.stock <= 0;
+      const isLowStock = settings.lowStockAlertEnabled && product.stock <= product.minStock;
+      const daysUntilExpiry = getDaysUntilExpiry(product.expiredAt);
+      const hasStock = product.stock > 0;
+      const expiryTier: ExpiryTier | null =
+        settings.expiryAlertEnabled && hasStock && daysUntilExpiry !== null
+          ? daysUntilExpiry <= 0
+            ? 'expired'
+            : daysUntilExpiry <= 3
+              ? 'critical'
+              : daysUntilExpiry <= settings.expiryWarningDays
+                ? 'warning'
+                : null
+          : null;
+      const isExpired = expiryTier === 'expired';
+      const isExpiringSoon = expiryTier === 'critical' || expiryTier === 'warning';
+
+      if (!isLowStock && expiryTier === null) continue;
+
+      let severityScore = 0;
+      if (expiryTier === 'expired') severityScore += 100;
+      if (isOutOfStock) severityScore += 80;
+      if (expiryTier === 'critical') {
+        severityScore += 60 + (settings.expiryWarningDays - Math.max(0, daysUntilExpiry ?? 0));
+      }
+      if (expiryTier === 'warning') {
+        severityScore += 40 + (settings.expiryWarningDays - Math.max(0, daysUntilExpiry ?? 0));
+      }
+      if (isLowStock && !isOutOfStock) severityScore += 20;
+
+      items.push({
+        product,
+        isOutOfStock,
+        isLowStock,
+        daysUntilExpiry,
+        expiryTier,
+        isExpired,
+        isExpiringSoon,
+        severityScore,
+      });
     }
     items.sort((a, b) => {
       if (b.severityScore !== a.severityScore) return b.severityScore - a.severityScore;
       return a.product.name.localeCompare(b.product.name, 'id-ID');
     });
     return items;
-  }, [products]);
+  }, [
+    products,
+    settings.lowStockAlertEnabled,
+    settings.expiryAlertEnabled,
+    settings.expiryWarningDays,
+  ]);
 
   const tabCounts = useMemo(() => {
     let stockCount = 0;

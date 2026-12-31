@@ -25,6 +25,7 @@ interface CartPanelProps {
   discount: number;
   note: string;
   subtotal: number;
+  serviceCharge?: number;
   tax: number;
   total: number;
   onRequestDiscountAuth: () => void;
@@ -45,6 +46,7 @@ export function CartPanel({
   discount,
   note,
   subtotal,
+  serviceCharge = 0,
   tax,
   total,
   onRequestDiscountAuth,
@@ -301,6 +303,14 @@ export function CartPanel({
               {clampedDiscount > 0 ? `-${formatRupiah(clampedDiscount)}` : formatRupiah(0)}
             </span>
           </div>
+          {settings.serviceChargeEnabled && serviceCharge > 0 && (
+            <div className="flex items-center justify-between text-[#6B6080]">
+              <span>Biaya Layanan ({settings.serviceChargeRate}%)</span>
+              <span className="font-medium text-[#1F1633] tabular-nums">
+                {formatRupiah(serviceCharge)}
+              </span>
+            </div>
+          )}
           {settings.taxEnabled && (
             <div className="flex items-center justify-between text-[#6B6080]">
               <span>Pajak / PPN ({taxPercentLabel}%)</span>

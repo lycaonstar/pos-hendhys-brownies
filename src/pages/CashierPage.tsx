@@ -390,10 +390,13 @@ export default function CashierPage() {
   );
   const clampedDiscount = Math.min(Math.max(0, discount), subtotal);
   const taxableAmount = Math.max(0, subtotal - clampedDiscount);
+  const serviceCharge = settings.serviceChargeEnabled
+    ? Math.round((taxableAmount * settings.serviceChargeRate) / 100)
+    : 0;
   const tax = settings.taxEnabled
     ? Math.round((taxableAmount * settings.taxRate) / 100)
     : 0;
-  const total = taxableAmount + tax;
+  const total = taxableAmount + serviceCharge + tax;
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -723,6 +726,7 @@ export default function CashierPage() {
       }),
       subtotal,
       discount: clampedDiscount,
+      ...(serviceCharge > 0 ? { serviceCharge } : {}),
       tax,
       total,
       note: note.trim(),
@@ -916,6 +920,7 @@ export default function CashierPage() {
       }),
       subtotal,
       discount: clampedDiscount,
+      ...(serviceCharge > 0 ? { serviceCharge } : {}),
       tax,
       total,
       paidAmount,
@@ -1257,6 +1262,7 @@ export default function CashierPage() {
         discount={clampedDiscount}
         note={note}
         subtotal={subtotal}
+        serviceCharge={serviceCharge}
         tax={tax}
         total={total}
         onRequestDiscountAuth={() => setIsDiscountAuthModalOpen(true)}
@@ -1277,6 +1283,7 @@ export default function CashierPage() {
         totalQty={totalQty}
         subtotal={subtotal}
         discount={clampedDiscount}
+        serviceCharge={serviceCharge}
         tax={tax}
         totalAmount={total}
         onClose={() => setIsPaymentModalOpen(false)}
@@ -1352,9 +1359,11 @@ export default function CashierPage() {
         requireReason={false}
         requireAmount={true}
         maxAmount={subtotal}
-        skipPin={user?.role === 'supervisor'}
+        skipPin={user?.role === 'supervisor' || !settings.requireSupervisorPinForDiscount}
         confirmLabel={
-          user?.role === 'supervisor' ? 'Terapkan Diskon' : 'Kirim Permintaan Diskon'
+          user?.role === 'supervisor' || !settings.requireSupervisorPinForDiscount
+            ? 'Terapkan Diskon'
+            : 'Kirim Permintaan Diskon'
         }
         onConfirm={({ approvedAmount }) => {
           const finalDiscount = Math.min(Math.max(0, approvedAmount ?? 0), subtotal);

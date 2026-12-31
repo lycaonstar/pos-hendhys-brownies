@@ -10,6 +10,7 @@ import type {
 export const PIN_LENGTH = 6;
 export const MAX_PIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 30_000;
+export const USERS_STORAGE_KEY = 'hb_managed_users';
 
 const ATTEMPTS_STORAGE_KEY = 'hendhys_pos_pin_attempts';
 const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
@@ -24,7 +25,7 @@ function buildApiHeaders(extra: Record<string, string> = {}): Record<string, str
   };
 }
 
-interface MockUserRecord extends PublicUserProfile {
+export interface ManagedUserRecord extends PublicUserProfile {
   pin: string;
 }
 
@@ -35,7 +36,7 @@ interface StoredAttemptEntry {
 
 type StoredAttemptsMap = Record<string, StoredAttemptEntry>;
 
-const MOCK_USERS: readonly MockUserRecord[] = [
+const DEFAULT_MOCK_USERS: readonly ManagedUserRecord[] = [
   {
     id: 'rina-kasir-1',
     name: 'Rina',
@@ -67,7 +68,219 @@ const MOCK_USERS: readonly MockUserRecord[] = [
   },
 ];
 
-function toPublicProfile(record: MockUserRecord): PublicUserProfile {
+function computeInitials(name: string, title: string): string {
+  const n = name.trim().charAt(0).toUpperCase();
+  const t = title.trim().charAt(0).toUpperCase();
+  if (n && t) return `${n}${t}`;
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+  }
+  return name.trim().slice(0, 2).toUpperCase() || 'US';
+}
+
+function buildDisplayLabel(name: string, title: string): string {
+  const cleanName = name.trim();
+  const cleanTitle = title.trim();
+  return cleanTitle ? `${cleanName} — ${cleanTitle}` : cleanName;
+}
+
+function isValidManagedUser(value: unknown): value is ManagedUserRecord {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<ManagedUserRecord>;
+  return (
+    typeof candidate.id === 'string' &&
+    candidate.id.trim().length > 0 &&
+    typeof candidate.name === 'string' &&
+    candidate.name.trim().length > 0 &&
+    typeof candidate.title === 'string' &&
+    (candidate.role === 'cashier' || candidate.role === 'supervisor') &&
+    typeof candidate.pin === 'string' &&
+    /^\d{6}$/.test(candidate.pin)
+  );
+}
+
+export function getManagedUsers(): ManagedUserRecord[] {
+  try {
+    const raw = window.localStorage.getItem(USERS_STORAGE_KEY);
+    if (!raw) {
+      return DEFAULT_MOCK_USERS.map((u) => ({ ...u }));
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      return DEFAULT_MOCK_USERS.map((u) => ({ ...u }));
+    }
+    const valid = parsed.filter(isValidManagedUser);
+    if (valid.length === 0) {
+      return DEFAULT_MOCK_USERS.map((u) => ({ ...u }));
+    }
+    return valid.map((u) => ({
+      ...u,
+      displayLabel: buildDisplayLabel(u.name, u.title),
+      initials: u.initials || computeInitials(u.name, u.title),
+    }));
+  } catch {
+    return DEFAULT_MOCK_USERS.map((u) => ({ ...u }));
+  }
+}
+
+function saveManagedUsers(users: ManagedUserRecord[]): void {
+  try {
+    window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+  } catch {
+    // Abaikan error quota / akses storage
+  }
+}
+
+function createUserId(name: string, role: UserRole): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 16);
+  const roleTag = role === 'supervisor' ? 'spv' : 'ksr';
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `${slug || 'user'}-${roleTag}-${suffix}`;
+}
+
+export interface CreateManagedUserInput {
+  name: string;
+  title: string;
+  role: UserRole;
+  pin: string;
+}
+
+export type UserMutationResult =
+  | { ok: true; user: ManagedUserRecord }
+  | { ok: false; message: string };
+
+export function addManagedUser(input: CreateManagedUserInput): UserMutationResult {
+  const name = input.name.trim();
+  const title = input.title.trim() || (input.role === 'supervisor' ? 'Supervisor' : 'Kasir');
+  const pin = input.pin.trim();
+
+  if (!name) {
+    return { ok: false, message: 'Nama pengguna wajib diisi.' };
+  }
+  if (!/^\d{6}$/.test(pin)) {
+    return { ok: false, message: `PIN harus terdiri dari ${PIN_LENGTH} digit angka.` };
+  }
+
+  const users = getManagedUsers();
+  const newUser: ManagedUserRecord = {
+    id: createUserId(name, input.role),
+    name,
+    title,
+    displayLabel: buildDisplayLabel(name, title),
+    role: input.role,
+    initials: computeInitials(name, title),
+    pin,
+  };
+
+  saveManagedUsers([...users, newUser]);
+  return { ok: true, user: newUser };
+}
+
+export interface UpdateManagedUserInput {
+  name: string;
+  title: string;
+  role: UserRole;
+}
+
+export function updateManagedUser(
+  userId: string,
+  input: UpdateManagedUserInput,
+): UserMutationResult {
+  const name = input.name.trim();
+  const title = input.title.trim() || (input.role === 'supervisor' ? 'Supervisor' : 'Kasir');
+
+  if (!name) {
+    return { ok: false, message: 'Nama pengguna wajib diisi.' };
+  }
+
+  const users = getManagedUsers();
+  const index = users.findIndex((u) => u.id === userId);
+  if (index === -1) {
+    return { ok: false, message: 'Pengguna tidak ditemukan.' };
+  }
+
+  const existing = users[index];
+  if (existing.role === 'supervisor' && input.role !== 'supervisor') {
+    const supervisorCount = users.filter((u) => u.role === 'supervisor').length;
+    if (supervisorCount <= 1) {
+      return {
+        ok: false,
+        message: 'Tidak dapat mengubah role supervisor terakhir menjadi kasir.',
+      };
+    }
+  }
+
+  const updated: ManagedUserRecord = {
+    ...existing,
+    name,
+    title,
+    role: input.role,
+    displayLabel: buildDisplayLabel(name, title),
+    initials: computeInitials(name, title),
+  };
+
+  const next = [...users];
+  next[index] = updated;
+  saveManagedUsers(next);
+  return { ok: true, user: updated };
+}
+
+export function resetManagedUserPin(userId: string, newPin: string): UserMutationResult {
+  const pin = newPin.trim();
+  if (!/^\d{6}$/.test(pin)) {
+    return { ok: false, message: `PIN baru harus terdiri dari ${PIN_LENGTH} digit angka.` };
+  }
+
+  const users = getManagedUsers();
+  const index = users.findIndex((u) => u.id === userId);
+  if (index === -1) {
+    return { ok: false, message: 'Pengguna tidak ditemukan.' };
+  }
+
+  const updated: ManagedUserRecord = {
+    ...users[index],
+    pin,
+  };
+
+  const next = [...users];
+  next[index] = updated;
+  saveManagedUsers(next);
+  clearUserAttempts(userId);
+  return { ok: true, user: updated };
+}
+
+export function deleteManagedUser(
+  userId: string,
+  currentUserId?: string,
+): { ok: true } | { ok: false; message: string } {
+  if (currentUserId && userId === currentUserId) {
+    return { ok: false, message: 'Tidak dapat menghapus akun yang sedang digunakan.' };
+  }
+
+  const users = getManagedUsers();
+  const target = users.find((u) => u.id === userId);
+  if (!target) {
+    return { ok: false, message: 'Pengguna tidak ditemukan.' };
+  }
+
+  if (target.role === 'supervisor') {
+    const supervisorCount = users.filter((u) => u.role === 'supervisor').length;
+    if (supervisorCount <= 1) {
+      return { ok: false, message: 'Minimal harus ada 1 akun Supervisor aktif.' };
+    }
+  }
+
+  saveManagedUsers(users.filter((u) => u.id !== userId));
+  clearUserAttempts(userId);
+  return { ok: true };
+}
+
+function toPublicProfile(record: ManagedUserRecord): PublicUserProfile {
   return {
     id: record.id,
     name: record.name,
@@ -136,7 +349,9 @@ export function getUserLockoutStatus(userId: string): UserLockoutStatus {
 }
 
 export function getMockUsersByRole(role: UserRole): PublicUserProfile[] {
-  return MOCK_USERS.filter((u) => u.role === role).map(toPublicProfile);
+  return getManagedUsers()
+    .filter((u) => u.role === role)
+    .map(toPublicProfile);
 }
 
 export async function getUsersByRole(role: UserRole): Promise<PublicUserProfile[]> {
@@ -238,7 +453,7 @@ export async function loginWithPin(request: LoginPinRequest): Promise<LoginPinRe
     };
   }
 
-  const matched = MOCK_USERS.find(
+  const matched = getManagedUsers().find(
     (u) => u.id === request.userId && u.role === request.role,
   );
 
@@ -286,7 +501,7 @@ export async function loginWithPin(request: LoginPinRequest): Promise<LoginPinRe
 }
 
 export function verifySupervisorPin(pin: string): PublicUserProfile | null {
-  const matched = MOCK_USERS.find((u) => u.role === 'supervisor' && u.pin === pin);
+  const matched = getManagedUsers().find((u) => u.role === 'supervisor' && u.pin === pin);
   return matched ? toPublicProfile(matched) : null;
 }
 

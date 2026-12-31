@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Printer, X } from 'lucide-react';
-import {
-  STORE_INSTAGRAM,
-  STORE_NAME,
-  STORE_PHONE,
-} from '../../config/storeConfig';
+import { STORE_INSTAGRAM } from '../../config/storeConfig';
 import { useSettings } from '../../context/SettingsContext';
 import type { CompletedOrder, PaymentMethod } from '../../types/pos';
 import type { StoreSettings } from '../../types/settings';
@@ -74,13 +70,17 @@ function ReceiptContent({
             H
           </div>
         )}
-        <p className="font-bold text-[12px] tracking-wide">{STORE_NAME}</p>
+        <p className="font-bold text-[12px] tracking-wide">
+          {settings.storeName.trim() || "HENDHY'S BROWNIES"}
+        </p>
         {settings.storeAddress.trim() && (
           <p className={`text-[10.5px] break-words ${mutedClass}`}>
             {settings.storeAddress.trim()}
           </p>
         )}
-        <p className={`text-[10.5px] ${mutedClass}`}>{STORE_PHONE}</p>
+        {settings.storePhone.trim() && (
+          <p className={`text-[10.5px] ${mutedClass}`}>{settings.storePhone.trim()}</p>
+        )}
       </div>
 
       <div className={`border-t border-dashed ${dashedBorder} my-2.5`} />
@@ -146,6 +146,12 @@ function ReceiptContent({
             <span>-{formatRupiahNumber(order.discount)}</span>
           </div>
         )}
+        {(order.serviceCharge ?? 0) > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <span>Biaya Layanan</span>
+            <span>{formatRupiahNumber(order.serviceCharge ?? 0)}</span>
+          </div>
+        )}
         {order.tax > 0 && (
           <div className="flex items-center justify-between gap-2">
             <span>PPN</span>
@@ -183,6 +189,22 @@ function ReceiptContent({
 
       {/* Footer */}
       <div className={`text-center space-y-0.5 text-[10.5px] ${mutedClass}`}>
+        {order.paymentMethod === 'QRIS' && settings.paymentMethods.qris.merchantName.trim() && (
+          <p className="break-words">
+            Merchant QRIS: {settings.paymentMethods.qris.merchantName.trim()}
+          </p>
+        )}
+        {order.paymentMethod === 'Kartu/EDC' && settings.paymentMethods.card.bankInfo.trim() && (
+          <p className="break-words">
+            {settings.paymentMethods.card.bankInfo.trim()}
+          </p>
+        )}
+        {order.paymentMethod === 'Tunai' && settings.paymentMethods.cash.note.trim() && (
+          <p className="break-words">{settings.paymentMethods.cash.note.trim()}</p>
+        )}
+        {order.paymentMethod === 'Kartu/EDC' && settings.paymentMethods.card.note.trim() && (
+          <p className="break-words">{settings.paymentMethods.card.note.trim()}</p>
+        )}
         {settings.receiptFooter.trim() && (
           <p className="break-words">{settings.receiptFooter.trim()}</p>
         )}

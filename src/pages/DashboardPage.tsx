@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
-  BarChart3,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,16 +31,9 @@ interface DashboardMenuCard {
 
 const DASHBOARD_MENU_CARDS: readonly DashboardMenuCard[] = [
   {
-    id: 'laporan',
-    title: 'Laporan',
-    description: 'Lihat omzet, laba rugi, dan rekap tutup shift kasir.',
-    to: '/laporan',
-    icon: BarChart3,
-  },
-  {
     id: 'pengaturan',
     title: 'Pengaturan',
-    description: 'Atur printer thermal, struk, PPN, dan QRIS statis.',
+    description: 'Atur profil toko, pajak & biaya, metode pembayaran, pengguna & PIN, serta keamanan.',
     to: '/pengaturan',
     icon: Settings,
   },
@@ -193,9 +185,9 @@ export default function DashboardPage() {
       {/* Kartu Permintaan Persetujuan Kasir */}
       <ApprovalRequestsCard onResolved={handleApprovalResolved} />
 
-      {/* Grid 2 Card Menu Utama */}
+      {/* Grid Card Menu Utama */}
       <section aria-label="Menu manajemen supervisor">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-6">
+        <div className="grid grid-cols-1 max-w-xl gap-5 mt-6">
           {DASHBOARD_MENU_CARDS.map((card) => {
             const Icon = card.icon;
             return (

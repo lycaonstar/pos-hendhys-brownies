@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BarChart3,
   Boxes,
   Calculator,
   LayoutDashboard,
@@ -36,7 +35,6 @@ const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
   { to: '/produk', label: 'Produk', icon: Package, supervisorOnly: true },
   { to: '/stok', label: 'Stok', icon: Boxes, supervisorOnly: false },
   { to: '/label', label: 'Label', icon: Tag, supervisorOnly: false },
-  { to: '/laporan', label: 'Laporan', icon: BarChart3, supervisorOnly: true },
 ];
 
 const SETTINGS_NAV_ITEM: NavItem = {
